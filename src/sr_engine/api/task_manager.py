@@ -1,8 +1,11 @@
+import logging
 import multiprocessing
 import threading
 import time
 from dataclasses import dataclass, field
 from uuid import uuid4
+
+log = logging.getLogger(__name__)
 
 
 _subprocess_cancel_events: dict[str, multiprocessing.Event] = {}
@@ -56,11 +59,41 @@ class BackgroundTaskManager:
     def __init__(self) -> None:
         self._tasks: dict[str, TaskRecord] = {}
         self._lock = threading.Lock()
+        self._cleanup_thread: threading.Thread | None = None
+        self._stop_cleanup = threading.Event()
+        self._start_cleanup_thread()
+
+    def _start_cleanup_thread(self) -> None:
+        """Start background thread for periodic cleanup."""
+        if self._cleanup_thread is not None:
+            return
+        self._stop_cleanup.clear()
+        self._cleanup_thread = threading.Thread(
+            target=self._cleanup_loop,
+            daemon=True,
+            name="task-cleanup",
+        )
+        self._cleanup_thread.start()
+
+    def _cleanup_loop(self) -> None:
+        """Periodically clean up old tasks."""
+        while not self._stop_cleanup.wait(3600):  # Run every hour
+            try:
+                self.cleanup_old(max_age_hours=24, max_tasks=1000)
+            except Exception:
+                log.exception("Background task cleanup failed")
+
+    def stop_cleanup_thread(self) -> None:
+        """Stop the background cleanup thread."""
+        self._stop_cleanup.set()
+        if self._cleanup_thread is not None:
+            self._cleanup_thread.join(timeout=5)
+            self._cleanup_thread = None
 
     def create_job(self, job_type: str, params: dict | None = None) -> str:
         # Drop old terminal records before creating a new one.
         # Must be called before acquiring the lock to avoid re-entering.
-        self.cleanup_old()
+        self.cleanup_old(max_tasks=1000)
         job_id = f"{job_type}_{int(time.time())}_{uuid4().hex[:8]}"
         with self._lock:
             self._tasks[job_id] = TaskRecord(
@@ -115,10 +148,17 @@ class BackgroundTaskManager:
         with self._lock:
             return list(self._tasks.values())
 
-    def cleanup_old(self, max_age_hours: int = 24) -> None:
+    def cleanup_old(self, max_age_hours: int = 24, max_tasks: int = 1000) -> None:
         cutoff = time.time() - max_age_hours * 3600
         with self._lock:
+            # First, remove old tasks
             self._tasks = {
                 k: v for k, v in self._tasks.items()
                 if v.created_at > cutoff
             }
+            # Then enforce max task count by removing oldest
+            if len(self._tasks) > max_tasks:
+                # Sort by created_at ascending (oldest first)
+                sorted_tasks = sorted(self._tasks.items(), key=lambda kv: kv[1].created_at)
+                # Keep only the newest max_tasks
+                self._tasks = dict(sorted_tasks[-max_tasks:])

@@ -29,6 +29,9 @@ class VGGFeatureExtractor(nn.Module):
 
     Loaded once and shared across all sub-losses that need VGG features.
     Frozen, eval mode, ImageNet normalization applied internally.
+
+    Tries to load from local cache first; falls back to download with retries.
+    To pre-download weights, run: python -m sr_engine.models.vgg_weights
     """
 
     def __init__(self, layer_ids: list[str] | None = None) -> None:
@@ -41,26 +44,19 @@ class VGGFeatureExtractor(nn.Module):
                 f"Available: {sorted(_VGG19_LAYER_INDEX)}"
             )
 
-        from torchvision.models import vgg19, VGG19_Weights
-        try:
-            import certifi
-            os.environ.setdefault("SSL_CERT_FILE", certifi.where())
-        except ImportError:
-            pass
+        from .vgg_weights import load_vgg19_features
 
         try:
-            vgg = vgg19(weights=VGG19_Weights.IMAGENET1K_V1).features
-        except URLError as e:
+            features = load_vgg19_features(self.layer_ids)
+        except RuntimeError as e:
             raise RuntimeError(
-                "Failed to download VGG19 pretrained weights (required for perceptual loss). "
-                "Check your internet connection or proxy settings. "
+                "Failed to load VGG19 pretrained weights (required for perceptual loss). "
+                "Run 'python -m sr_engine.models.vgg_weights' to pre-download, "
+                "or check your internet connection/proxy settings. "
                 f"Original error: {e}"
             ) from e
 
-        max_idx = max(_VGG19_LAYER_INDEX[name] for name in self.layer_ids)
-        self.vgg = nn.Sequential(*list(vgg.children())[: max_idx + 1]).eval()
-        for p in self.vgg.parameters():
-            p.requires_grad = False
+        self.vgg = features
 
         self._all_layers = sorted({_VGG19_LAYER_INDEX[n] for n in self.layer_ids})
 
@@ -389,6 +385,62 @@ def _migrate_legacy_loss_config(config: dict) -> dict:
         result["pixel"] = {"type": "l1", "weight": 1.0}
 
     return result
+
+
+def validate_loss_config(config: dict) -> None:
+    """Validate loss configuration schema.
+
+    Args:
+        config: Loss configuration dict (new format).
+
+    Raises:
+        ValueError: If config structure is invalid.
+    """
+    if not isinstance(config, dict):
+        raise ValueError("Loss config must be a dict mapping loss names to config dicts")
+
+    valid_loss_types = set(LOSS_REGISTRY.keys())
+
+    for name, loss_cfg in config.items():
+        if not isinstance(loss_cfg, dict):
+            raise ValueError(f"Loss '{name}' config must be a dict, got {type(loss_cfg).__name__}")
+
+        if "type" not in loss_cfg:
+            raise ValueError(f"Loss '{name}' missing required 'type' field")
+
+        loss_type = loss_cfg["type"]
+        if loss_type not in valid_loss_types:
+            raise ValueError(
+                f"Loss '{name}' has unknown type '{loss_type}'. "
+                f"Available types: {sorted(valid_loss_types)}"
+            )
+
+        # Validate weight if present
+        if "weight" in loss_cfg:
+            try:
+                float(loss_cfg["weight"])
+            except (TypeError, ValueError):
+                raise ValueError(f"Loss '{name}' weight must be a number")
+
+        # Validate known params for each type
+        known_params = set(_LOSS_PARAM_DEFAULTS.get(loss_type, {}).keys())
+        extra = set(loss_cfg.keys()) - {"type", "weight"} - known_params
+        if extra:
+            raise ValueError(
+                f"Loss '{name}' has unknown parameters: {sorted(extra)}. "
+                f"Known params for '{loss_type}': {sorted(known_params)}"
+            )
+
+    # Ensure at least one pixel loss
+    has_pixel = any(
+        isinstance(cfg, dict) and cfg.get("type") in _PIXEL_LOSS_TYPES
+        for cfg in config.values()
+    )
+    if not has_pixel:
+        raise ValueError(
+            "At least one pixel loss (l1 or l2) is required. "
+            "Add a pixel loss to your config."
+        )
 
 
 def _default_loss_config() -> dict:

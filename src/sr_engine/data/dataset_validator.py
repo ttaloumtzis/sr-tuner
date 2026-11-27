@@ -12,11 +12,6 @@ from PIL import Image
 from sr_engine.utils.progress import ProgressReporter
 from sr_engine.data.image_files import scan_image_paths
 
-# Global lock to serialize Image.MAX_IMAGE_PIXELS changes across threads.
-# Prevents race where concurrent validations restore the wrong value or leave
-# decompression-bomb protection disabled.
-_PIL_LOCK = threading.Lock()
-
 
 @dataclass
 class ValidationReport:
@@ -42,19 +37,22 @@ def _image_size(path: Path) -> Optional[tuple[int, int]]:
     ``PIL.Image.open`` only parses the file header; pixel data is never
     decoded. Returns ``None`` when the file is not header-parseable.
 
-    Uses a global lock to serialize Image.MAX_IMAGE_PIXELS changes, preventing
-    races between concurrent validations that could leave decompression-bomb
-    protection disabled.
+    Uses a function-local lock to serialize Image.MAX_IMAGE_PIXELS changes,
+    preventing races between concurrent validations that could leave
+    decompression-bomb protection disabled.
     """
-    with _PIL_LOCK:
+    if not hasattr(_image_size, "_lock"):
+        _image_size._lock = threading.Lock()
+    with _image_size._lock:
         max_pixels = Image.MAX_IMAGE_PIXELS
         Image.MAX_IMAGE_PIXELS = None  # header-only read; ignore decompression bombs
-        try:
-            with Image.open(path) as img:
-                return img.size
-        except Exception:
-            return None
-        finally:
+    try:
+        with Image.open(path) as img:
+            return img.size
+    except Exception:
+        return None
+    finally:
+        with _image_size._lock:
             Image.MAX_IMAGE_PIXELS = max_pixels
 
 

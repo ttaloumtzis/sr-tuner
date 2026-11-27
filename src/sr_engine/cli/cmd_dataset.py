@@ -1,6 +1,7 @@
 """CLI commands for dataset operations."""
 
 from pathlib import Path
+import threading
 import click
 import yaml
 
@@ -64,12 +65,14 @@ def dataset() -> None:
 @click.option("--resize-method", default=None,
               type=click.Choice(["area", "bicubic", "bilinear", "lanczos", "nearest"]),
               help="Downsampling interpolation method (default: area). Overrides config.")
+@click.option("--cancel-on-ctrl-c/--no-cancel-on-ctrl-c", default=True,
+              help="Handle Ctrl-C to cancel and clean up partial dataset.")
 @no_workspace_config_option
 @click.option("--dump-config", is_flag=True, default=False, help="Print final merged config and exit.")
 @click.pass_context
 def build(ctx, input: Path, config: Path | None, out: Path | None,
           degradations: str | None, resize_method: str | None,
-          no_workspace_config: bool, dump_config: bool) -> None:
+          cancel_on_ctrl_c: bool, no_workspace_config: bool, dump_config: bool) -> None:
     """Build a dataset from a video file or validate a preprocessed directory."""
     ws, cfg_loader = make_workspace_config_loader(ctx, no_workspace_config)
 
@@ -95,17 +98,32 @@ def build(ctx, input: Path, config: Path | None, out: Path | None,
         if input.is_file():
             out = ws.path / "datasets" / input.stem
 
-    if input.is_dir():
-        click.echo(f"Processing and validating preprocessed directory: {input}")
-        result = build_from_preprocessed(input, cfg, reporter=resolve_reporter(unit="pair"))
-    else:
-        if out is None:
-            raise click.BadParameter("The '--out / -o' option is required for video files.")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        click.echo(f"Extracting and degrading video: {input} -> {out}")
-        result = build_from_video(input, out, cfg, reporter=resolve_reporter(unit="pair"))
+    cancel_event = threading.Event() if cancel_on_ctrl_c else None
 
-    click.secho(f"Dataset ready at: {result}", fg="green", bold=True)
+    def _signal_handler(signum, frame):
+        if cancel_event:
+            cancel_event.set()
+            click.echo("\nCancellation requested. Cleaning up...", err=True)
+
+    if cancel_on_ctrl_c:
+        import signal
+        original_handler = signal.signal(signal.SIGINT, _signal_handler)
+
+    try:
+        if input.is_dir():
+            click.echo(f"Processing and validating preprocessed directory: {input}")
+            result = build_from_preprocessed(input, cfg, reporter=resolve_reporter(unit="pair"))
+        else:
+            if out is None:
+                raise click.BadParameter("The '--out / -o' option is required for video files.")
+            out.parent.mkdir(parents=True, exist_ok=True)
+            click.echo(f"Extracting and degrading video: {input} -> {out}")
+            result = build_from_video(input, out, cfg, reporter=resolve_reporter(unit="pair"), cancel_event=cancel_event)
+
+        click.secho(f"Dataset ready at: {result}", fg="green", bold=True)
+    finally:
+        if cancel_on_ctrl_c:
+            signal.signal(signal.SIGINT, original_handler)
 
 
 @dataset.command(name="validate")

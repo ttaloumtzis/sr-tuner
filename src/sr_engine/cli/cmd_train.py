@@ -10,6 +10,8 @@ import yaml
 from sr_engine.engine.trainer import TrainingCancelled, Trainer
 from sr_engine.engine.metrics_stream import MetricsStream
 from sr_engine.utils.config import load_config, merge_overrides, validate_config
+from sr_engine.models.losses import validate_loss_config
+from sr_engine.data.dataset_health import DatasetIntegrityError
 from sr_engine.workspace import Workspace
 from .helpers import (make_workspace_config_loader, resolve_model_config,
                       no_workspace_config_option, resolve_reporter,
@@ -156,8 +158,11 @@ def run(ctx, config, model, dataset, resume, device, batch_size, learning_rate,
         try:
             import json
             loss_overrides = json.loads(losses)
+            validate_loss_config(loss_overrides)
         except json.JSONDecodeError as e:
             raise click.ClickException(f"Invalid --losses JSON: {e}")
+        except ValueError as e:
+            raise click.ClickException(f"Invalid --losses config: {e}")
     else:
         if perceptual_weight is not None:
             loss_overrides["perceptual"] = {"type": "vgg", "weight": perceptual_weight}
@@ -238,6 +243,14 @@ def run(ctx, config, model, dataset, resume, device, batch_size, learning_rate,
         if run_dir is not None:
             Workspace.write_run_status(run_dir, "stopped")
         raise
+    except DatasetIntegrityError as e:
+        if run_dir is not None:
+            Workspace.write_run_status(run_dir, "failed", error=str(e))
+        files_list = "\n  ".join(e.files)
+        raise click.ClickException(
+            f"Dataset integrity check failed. Unreadable or missing files:\n  {files_list}\n"
+            f"Fix or remove them, then retry."
+        )
     except Exception as e:
         if run_dir is not None:
             Workspace.write_run_status(run_dir, "failed", error=str(e))

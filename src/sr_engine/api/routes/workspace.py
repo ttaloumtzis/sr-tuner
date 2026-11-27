@@ -31,4 +31,4 @@ async def workspace_init(params: WorkspaceInitParams):
 @router.get("/check")
 async def workspace_check(ws: Workspace = Depends(get_workspace)):
     check = ws.check()
-    return {"healthy": check.healthy, "issues": check.issues}
+    return {"healthy": check["status"] == "ok", "issues": check["issues"]}

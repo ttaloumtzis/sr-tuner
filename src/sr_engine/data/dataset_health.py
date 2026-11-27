@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 import cv2
@@ -17,6 +18,51 @@ log = get_logger(__name__)
 HEALTH_REPORT_FILENAME = ".health_report.json"
 
 MAX_UNREADABLE_FILES_IN_MESSAGE = 20
+
+
+@dataclass
+class HealthConfig:
+    """Configuration for adaptive black-frame detection thresholds.
+
+    These values control the Otsu-based thresholding and fallback heuristics.
+    Adjust only if you understand the statistical assumptions.
+    """
+    dark_percentile: float = 0.15
+    """Percentile used by the fallback heuristic to distinguish full-range
+    from limited-range encodings. If the bottom 15% of frames average
+    below 10.0, the data is assumed full-range (0-255)."""
+
+    max_threshold: float = 25.0
+    """Upper clamp for the computed adaptive threshold. Prevents the threshold
+    from exceeding 25.0 even if the detected gap is very large, avoiding
+    false positives on legitimately dark-but-valid content."""
+
+    std_threshold: float = 3.0
+    """Minimum pixel-value standard deviation required to consider an image
+    as containing visible content. Images below this threshold are
+    featureless (true black frames). Prevents low-mean but high-variance
+    dark scenes from being incorrectly flagged as black frames."""
+
+    suspicious_std_threshold: float = 8.0
+    """Standard deviation threshold for the ``suspicious_frames`` list.
+    Images with mean below the adaptive threshold but std between
+    ``std_threshold`` and this value are flagged as suspicious (they may be
+    very dark content rather than true black frames)."""
+
+    max_pixel_black_threshold: int = 20
+    """Maximum pixel intensity anywhere in the image for the secondary
+    absolute-near-black check. If ``max_pixel < this`` even when std is
+    above ``std_threshold``, the frame is still flagged as black."""
+
+    full_range_fallback: float = 3.5
+    """Fallback threshold used when Otsu finds no frames below its threshold
+    and the data suggests a full-range (0-255) encoding. 3.5 is tight
+    enough to catch only truly black/near-black frames."""
+
+    limited_range_fallback: float = 18.5
+    """Fallback threshold used when Otsu finds no frames below its threshold
+    and the data suggests a limited-range (16-235) encoding. 18.5 corresponds
+    to the BT.709 black level (~16) plus a small margin."""
 
 
 class DatasetIntegrityError(Exception):
@@ -216,20 +262,21 @@ def _otsu_threshold(hist: np.ndarray) -> float:
     return float(best_t)
 
 
-def _compute_adaptive_threshold(image_means: list[float]) -> float:
+def _compute_adaptive_threshold(image_means: list[float], config: HealthConfig) -> float:
     """Calculate a data-driven brightness threshold for black-frame detection.
 
     Uses Otsu's method on the full distribution of mean pixel intensities
     to find the optimal binary split between "dark" and "bright" frames.
-    The result is clamped to ``MAX_THRESHOLD`` to avoid over-pruning
+    The result is clamped to ``config.max_threshold`` to avoid over-pruning
     legitimate dark content.
 
-    Falls back to a conservative heuristic (``FULL_RANGE_FALLBACK`` /
-    ``LIMITED_RANGE_FALLBACK``) when no frames fall below the Otsu
+    Falls back to a conservative heuristic (``config.full_range_fallback`` /
+    ``config.limited_range_fallback``) when no frames fall below the Otsu
     threshold — indicating a clean dataset with no black frames.
 
     Args:
         image_means: List of mean pixel intensities per image.
+        config: HealthConfig with threshold parameters.
 
     Returns:
         A float threshold value. Images with mean below this threshold
@@ -244,24 +291,25 @@ def _compute_adaptive_threshold(image_means: list[float]) -> float:
     hist, _ = np.histogram(sorted_means, bins=256, range=(0, 255))
     otsu_t = _otsu_threshold(hist)
 
-    final = min(otsu_t, MAX_THRESHOLD)
+    final = min(otsu_t, config.max_threshold)
     log.info("Otsu threshold: %.2f → clamped: %.2f", otsu_t, final)
 
     if np.sum(sorted_means < final) == 0:
-        p15 = sorted_means[max(1, int(len(sorted_means) * DARK_PERCENTILE)) - 1]
+        p15 = sorted_means[max(1, int(len(sorted_means) * config.dark_percentile)) - 1]
         log.info("No frames below threshold. 15th percentile: %.2f", p15)
         if p15 < 10.0:
-            log.info("Data leans Full Range (0-255). Fallback: %.2f", FULL_RANGE_FALLBACK)
-            return FULL_RANGE_FALLBACK
+            log.info("Data leans Full Range (0-255). Fallback: %.2f", config.full_range_fallback)
+            return config.full_range_fallback
         else:
-            log.info("Data leans Limited Range (16-235). Fallback: %.2f", LIMITED_RANGE_FALLBACK)
-            return LIMITED_RANGE_FALLBACK
+            log.info("Data leans Limited Range (16-235). Fallback: %.2f", config.limited_range_fallback)
+            return config.limited_range_fallback
 
     return final
 
 
 def check_dataset_health(dataset_dir: Path,
                          reporter: Optional[ProgressReporter] = None,
+                         config: Optional[HealthConfig] = None,
                          ) -> dict:
     """Analyze dataset spatial properties, color channels, and detect black frames.
 
@@ -274,6 +322,7 @@ def check_dataset_health(dataset_dir: Path,
     Args:
         dataset_dir: Path to the dataset directory.
         reporter: Optional progress reporter.
+        config: Optional HealthConfig for threshold tuning. Uses defaults if None.
 
     Returns:
         A dict with keys:
@@ -283,6 +332,8 @@ def check_dataset_health(dataset_dir: Path,
         ``scale_mismatches``, ``unreadable``, ``frame_means``. On error,
         returns ``{"error": <message>}``.
     """
+    if config is None:
+        config = HealthConfig()
     hr_dir = dataset_dir / "HR"
     lr_dir = dataset_dir / "LR"
     if not hr_dir.is_dir():
@@ -304,7 +355,9 @@ def check_dataset_health(dataset_dir: Path,
     channels_summary = Counter()
 
     hr_image_means: list[float] = []
+    lr_image_means: list[float] = []
     hr_file_metadata: list[tuple[str, float, float, float]] = []
+    lr_file_metadata: list[tuple[str, float, float, float]] = []
 
     # Collect unreadable files during the existing loops
     unreadable: list[str] = []
@@ -352,6 +405,7 @@ def check_dataset_health(dataset_dir: Path,
             img_std = float(np.std(color_data))
             img_max = float(np.max(color_data))
 
+            lr_image_means.append(img_mean)
             lr_file_metadata.append((f"LR/{path.name}", img_mean, img_std, img_max))
             reporter.update(1)
         reporter.finish()
@@ -388,24 +442,36 @@ def check_dataset_health(dataset_dir: Path,
         reporter.update(1)
     reporter.finish()
 
-    # Phase 4: Compute adaptive threshold from HR distribution
-    threshold = _compute_adaptive_threshold(hr_image_means)
+    # Phase 4: Compute adaptive thresholds from HR and LR distributions separately
+    hr_threshold = _compute_adaptive_threshold(hr_image_means, config)
+    lr_threshold = _compute_adaptive_threshold(lr_image_means, config) if lr_image_means else hr_threshold
 
     # Phase 4: Flag black and suspicious frames (both HR and LR)
-    all_metadata = hr_file_metadata + lr_file_metadata
+    # Use HR threshold for HR frames, LR threshold for LR frames
     black_frames: list[str] = []
     suspicious_frames: list[str] = []
     frame_means: dict[str, float] = {}
 
-    for rel_path, img_mean, img_std, img_max in all_metadata:
+    for rel_path, img_mean, img_std, img_max in hr_file_metadata:
         frame_means[rel_path] = round(img_mean, 2)
-        is_below_threshold = img_mean < threshold
-        is_featureless = img_std < STD_THRESHOLD
-        is_absolutely_dark = img_max < MAX_PIXEL_BLACK_THRESHOLD
+        is_below_threshold = img_mean < hr_threshold
+        is_featureless = img_std < config.std_threshold
+        is_absolutely_dark = img_max < config.max_pixel_black_threshold
 
         if is_below_threshold and (is_featureless or is_absolutely_dark):
             black_frames.append(rel_path)
-        elif is_below_threshold and img_std < SUSPICIOUS_STD_THRESHOLD:
+        elif is_below_threshold and img_std < config.suspicious_std_threshold:
+            suspicious_frames.append(rel_path)
+
+    for rel_path, img_mean, img_std, img_max in lr_file_metadata:
+        frame_means[rel_path] = round(img_mean, 2)
+        is_below_threshold = img_mean < lr_threshold
+        is_featureless = img_std < config.std_threshold
+        is_absolutely_dark = img_max < config.max_pixel_black_threshold
+
+        if is_below_threshold and (is_featureless or is_absolutely_dark):
+            black_frames.append(rel_path)
+        elif is_below_threshold and img_std < config.suspicious_std_threshold:
             suspicious_frames.append(rel_path)
 
     # Phase 5: Scale validation
@@ -446,7 +512,9 @@ def check_dataset_health(dataset_dir: Path,
         "resolutions": dict(resolutions),
         "aspect_ratios": dict(aspect_ratios),
         "channels": dict(channels_summary),
-        "computed_threshold": round(threshold, 2),
+        "computed_threshold": round(hr_threshold, 2),  # Backward compatibility: HR threshold
+        "hr_threshold": round(hr_threshold, 2),
+        "lr_threshold": round(lr_threshold, 2),
         "black_frames": black_frames,
         "suspicious_frames": suspicious_frames,
         "scale_mismatches": scale_mismatches,

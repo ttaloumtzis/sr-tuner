@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 import torch
 
+from sr_engine.utils.io import read_image_tensor
 from sr_engine.utils.progress import ProgressReporter
 
 from sr_engine.engine.tiling import tile_image, stitch_tiles
@@ -24,8 +25,21 @@ def load_model(model_checkpoint: Path, device: str) -> tuple[torch.nn.Module, in
 
     Returns the model (in eval mode, moved to *device*) and its configured
     scale factor.
+
+    Tries to load directly to *device* first to avoid double memory usage.
+    Falls back to CPU load + .to(device) on OOM.
     """
-    checkpoint = load_checkpoint(model_checkpoint, map_location="cpu")
+    # Try direct device load first
+    try:
+        checkpoint = load_checkpoint(model_checkpoint, map_location=device)
+    except RuntimeError as e:
+        # Catch specific CUDA OOM error instead of string matching
+        if isinstance(e, torch.cuda.OutOfMemoryError):
+            # Fallback: load to CPU then move
+            checkpoint = load_checkpoint(model_checkpoint, map_location="cpu")
+        else:
+            raise
+
     config = checkpoint.get("config")
     if not config or "name" not in config:
         raise ValueError(
@@ -35,24 +49,15 @@ def load_model(model_checkpoint: Path, device: str) -> tuple[torch.nn.Module, in
 
     model = build_model(config["name"], config)
     model.load_state_dict(checkpoint["state_dict"])
-    model = model.to(device).eval()
+    if device != "cpu" and next(model.parameters()).device.type == "cpu":
+        model = model.to(device, non_blocking=True)
+    model.eval()
 
     scale = int(config.get("scale", 4))
     return model, scale
 
 # Backward-compatible alias
 _load_model = load_model
-
-
-def _read_image_tensor(path: Path) -> torch.Tensor:
-    """Load an image as a float32 CHW tensor in [0, 1], RGB order."""
-    img = cv2.imread(str(path), cv2.IMREAD_COLOR)
-    if img is None:
-        raise FileNotFoundError(f"Could not read image: {path}")
-
-    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    tensor = torch.from_numpy(img.astype(np.float32) / 255.0)
-    return tensor.permute(2, 0, 1).contiguous()
 
 
 def _frame_to_tensor(frame_bgr: np.ndarray) -> torch.Tensor:
@@ -147,7 +152,7 @@ def infer_image(
     else:
         assert scale is not None, "scale is required when passing a pre-loaded model"
 
-    lr_tensor = _read_image_tensor(input_path)
+    lr_tensor = read_image_tensor(input_path)
     hr_tensor = _super_resolve_tensor(model, lr_tensor, scale, tile_size, tile_overlap, device, reporter=reporter)
 
     output_path = Path(output_path)
@@ -195,8 +200,8 @@ def metrics_suite(sr_path: Path, gt_path: Path, device: str = "cpu") -> dict:
     """
     from sr_engine.engine.metrics import lpips, ms_ssim, psnr, ssim
 
-    sr = _read_image_tensor(sr_path)
-    gt = _read_image_tensor(gt_path)
+    sr = read_image_tensor(sr_path)
+    gt = read_image_tensor(gt_path)
 
     # Align GT to SR resolution (SR is the model output; GT is the reference).
     if gt.shape != sr.shape:

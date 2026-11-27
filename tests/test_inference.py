@@ -7,25 +7,25 @@ import pytest
 import torch
 
 from sr_engine.engine.inference import (
-    _read_image_tensor,
     _frame_to_tensor,
     _tensor_to_bgr_image,
     _super_resolve_tensor,
 )
+from sr_engine.utils.io import read_image_tensor
 
 
 class TestImageTensorConversion:
     """Tests for image-to-tensor and tensor-to-image conversion functions."""
 
     def test_read_image_tensor_shape(self):
-        """``_read_image_tensor`` should return a (3, H, W) tensor in [0, 1]."""
+        """``read_image_tensor`` should return a (3, H, W) tensor in [0, 1]."""
         import cv2
         import numpy as np
         import tempfile
         img = np.random.randint(0, 256, (64, 64, 3), dtype=np.uint8)
         with tempfile.NamedTemporaryFile(suffix=".png") as f:
             cv2.imwrite(f.name, img)
-            tensor = _read_image_tensor(Path(f.name))
+            tensor = read_image_tensor(Path(f.name))
         assert tensor.shape == (3, 64, 64)
         assert tensor.min() >= 0.0
         assert tensor.max() <= 1.0

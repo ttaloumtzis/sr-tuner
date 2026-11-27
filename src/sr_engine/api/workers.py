@@ -292,6 +292,7 @@ def _bridge_loop(
         try:
             item = event_queue.get(timeout=1)
         except Exception:
+            # queue.Empty or other queue errors - just continue
             continue
         if item is None:
             break
@@ -299,6 +300,7 @@ def _bridge_loop(
         try:
             events.publish(jid, evt)
         except Exception:
+            # Publish failed - log but continue so training metrics keep flowing
             log.exception("_bridge_loop: failed to publish event for job %s", jid)
 
 
@@ -364,24 +366,9 @@ def run_training(
         )
         bridge_thread.start()
 
-        # Poll instead of blocking on proc.join() so we can detect a dead
-        # bridge loop (which would freeze the frontend even though the GPU
-        # subprocess keeps training). A dead bridge means the subprocess
-        # events never reach SSE.
-        bridge_died_logged = False
+        # Poll instead of blocking on proc.join() so we can check the
+        # subprocess status and ensure bridge_stop is set on exit.
         while proc.is_alive():
-            if not bridge_thread.is_alive() and not bridge_died_logged:
-                bridge_died_logged = True
-                log.error(
-                    "_bridge_loop thread died for job %s — training continues "
-                    "but metrics will not reach the frontend",
-                    job_id,
-                )
-                events.publish(job_id, {
-                    "type": "error",
-                    "code": "BRIDGE_LOOP_DEAD",
-                    "message": "Event bridge loop stopped; live metrics are stalled.",
-                })
             time.sleep(1)
 
         bridge_stop.set()
@@ -671,26 +658,23 @@ def run_dataset_merge(
         ]
 
         if not params.get("keep_sources", True):
-            # Collect all sources first; if ANY escape the datasets root,
-            # skip ALL deletions to avoid partial cleanup.
+            # Delete only sources inside the datasets root; warn for outside sources.
             all_sources = [src for r in results for src in r.source_datasets]
-            outside = [src for src in all_sources if not Path(src).resolve().is_relative_to(datasets_root)]
-            if outside:
-                # At least one source is outside the datasets root: skip ALL deletions
-                for src in outside:
-                    log.warning("Refusing to delete source outside datasets root: %s", src)
-                results_dict = [
-                    {
-                        **d,
-                        "sources_kept": True,
-                        "sources_skipped": [s for s in d["source_datasets"] if s in outside],
-                    }
-                    for d in results_dict
-                ]
-            else:
-                # All sources are inside the datasets root: safe to delete all
-                for src in all_sources:
-                    Workspace._safe_rmtree(Path(src).resolve())
+            for src in all_sources:
+                src_path = Path(src).resolve()
+                if src_path.is_relative_to(datasets_root):
+                    Workspace._safe_rmtree(src_path)
+                else:
+                    log.warning("Skipping deletion of source outside datasets root: %s", src)
+            # Update results_dict to reflect which sources were deleted/preserved
+            results_dict = [
+                {
+                    **d,
+                    "sources_deleted": [s for s in d["source_datasets"] if Path(s).resolve().is_relative_to(datasets_root)],
+                    "sources_preserved": [s for s in d["source_datasets"] if not Path(s).resolve().is_relative_to(datasets_root)],
+                }
+                for d in results_dict
+            ]
 
         events.publish(job_id, {"type": "done", "elapsed_seconds": time.time() - t0, "results": results_dict})
         tasks.complete_job(job_id, {"results": results_dict})

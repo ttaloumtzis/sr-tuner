@@ -4,6 +4,36 @@ import random
 import torch
 
 
+def _validate_crop_dims(lr: torch.Tensor, hr: torch.Tensor, patch_size: int, scale: int) -> None:
+    """Validate that LR and HR tensors have sufficient dimensions for cropping.
+
+    Args:
+        lr: LR tensor ``(C, H, W)``.
+        hr: HR tensor ``(C, H*scale, W*scale)``.
+        patch_size: Target LR patch size.
+        scale: Super-resolution scale factor.
+
+    Raises:
+        ValueError: If dimensions are insufficient.
+    """
+    _, lr_h, lr_w = lr.shape
+
+    if lr_h < patch_size or lr_w < patch_size:
+        raise ValueError(
+            f"LR image dimensions ({lr_w}x{lr_h}) are smaller than "
+            f"requested patch size ({patch_size}x{patch_size})."
+        )
+
+    _, hr_h, hr_w = hr.shape
+    min_hr = patch_size * scale
+    if hr_h < min_hr or hr_w < min_hr:
+        raise ValueError(
+            f"HR image dimensions ({hr_w}x{hr_h}) are smaller than "
+            f"required for patch size {patch_size} at scale {scale} "
+            f"(need {min_hr}x{min_hr})."
+        )
+
+
 class RandomCrop:
     """Randomly crop a pair of (LR, HR) images, keeping scale-factor alignment."""
 
@@ -29,22 +59,9 @@ class RandomCrop:
         Returns:
             ``(lr_patch, hr_patch)`` with matching spatial alignment.
         """
+        _validate_crop_dims(lr, hr, self.patch_size, self.scale)
+
         _, lr_h, lr_w = lr.shape
-
-        if lr_h < self.patch_size or lr_w < self.patch_size:
-            raise ValueError(
-                f"LR image dimensions ({lr_w}x{lr_h}) are smaller than "
-                f"requested patch size ({self.patch_size}x{self.patch_size})."
-            )
-
-        _, hr_h, hr_w = hr.shape
-        min_hr = self.patch_size * self.scale
-        if hr_h < min_hr or hr_w < min_hr:
-            raise ValueError(
-                f"HR image dimensions ({hr_w}x{hr_h}) are smaller than "
-                f"required for patch size {self.patch_size} at scale {self.scale} "
-                f"(need {min_hr}x{min_hr})."
-            )
 
         y_lr = random.randint(0, lr_h - self.patch_size)
         x_lr = random.randint(0, lr_w - self.patch_size)
@@ -163,21 +180,9 @@ class CenterCrop:
         Returns:
             Center-cropped ``(lr, hr)`` pair.
         """
-        _, lr_h, lr_w = lr.shape
-        if lr_h < self.patch_size or lr_w < self.patch_size:
-            raise ValueError(
-                f"LR image dimensions ({lr_w}x{lr_h}) are smaller than "
-                f"requested patch size ({self.patch_size}x{self.patch_size})."
-            )
+        _validate_crop_dims(lr, hr, self.patch_size, self.scale)
 
-        _, hr_h, hr_w = hr.shape
-        min_hr = self.patch_size * self.scale
-        if hr_h < min_hr or hr_w < min_hr:
-            raise ValueError(
-                f"HR image dimensions ({hr_w}x{hr_h}) are smaller than "
-                f"required for patch size {self.patch_size} at scale {self.scale} "
-                f"(need {min_hr}x{min_hr})."
-            )
+        _, lr_h, lr_w = lr.shape
 
         y_lr = (lr_h - self.patch_size) // 2
         x_lr = (lr_w - self.patch_size) // 2

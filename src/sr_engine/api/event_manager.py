@@ -2,10 +2,12 @@ import asyncio
 import json
 import logging
 import threading
+import time
 
 log = logging.getLogger(__name__)
 
-_MAX_QUEUE = 1000
+_MAX_QUEUE = 10000  # Increased from 1000 to reduce overflow
+_OVERFLOW_LOG_INTERVAL = 60.0  # Log overflow warning at most once per 60s per job
 
 
 class SSEEventManager:
@@ -17,6 +19,8 @@ class SSEEventManager:
 
     def __init__(self) -> None:
         self._queues: dict[str, asyncio.Queue] = {}
+        self._overflow_counts: dict[str, int] = {}
+        self._last_overflow_log: dict[str, float] = {}
         self._lock = threading.Lock()
         self._loop: asyncio.AbstractEventLoop | None = None
 
@@ -34,11 +38,16 @@ class SSEEventManager:
         try:
             q.put_nowait(event)
         except asyncio.QueueFull:
+            # Drop oldest event to make room
             try:
                 q.get_nowait()
             except asyncio.QueueEmpty:
                 pass
             q.put_nowait(event)
+            # Track overflow for logging
+            job_id = next((jid for jid, qq in self._queues.items() if qq is q), None)
+            if job_id:
+                self._overflow_counts[job_id] = self._overflow_counts.get(job_id, 0) + 1
 
     def _schedule_drop(self, job_id: str) -> None:
         self._loop.call_later(5.0, self._drop, job_id)
@@ -46,6 +55,8 @@ class SSEEventManager:
     def _drop(self, job_id: str) -> None:
         with self._lock:
             self._queues.pop(job_id, None)
+            self._overflow_counts.pop(job_id, None)
+            self._last_overflow_log.pop(job_id, None)
 
     def publish(self, job_id: str, event: dict | None) -> None:
         """Push an event to the job's queue from any thread."""
@@ -56,6 +67,15 @@ class SSEEventManager:
                 self._loop.call_soon_threadsafe(self._schedule_drop, job_id)
         else:
             self._enqueue(q, event)
+
+        # Log overflow warning (rate-limited)
+        if job_id in self._overflow_counts:
+            count = self._overflow_counts[job_id]
+            now = time.time()
+            last_log = self._last_overflow_log.get(job_id, 0)
+            if now - last_log >= _OVERFLOW_LOG_INTERVAL:
+                log.warning("SSE event queue overflow for job %s: %d events dropped (rate limited)", job_id, count)
+                self._last_overflow_log[job_id] = now
 
     async def subscribe(self, job_id: str):
         """Async generator yielding SSE-formatted events for *job_id*.

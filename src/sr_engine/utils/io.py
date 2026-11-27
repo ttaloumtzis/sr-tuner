@@ -4,6 +4,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import torch
 
 
 def read_image(path: Path) -> np.ndarray:
@@ -17,6 +18,33 @@ def read_image(path: Path) -> np.ndarray:
         raise FileNotFoundError(f"Could not read image (missing or corrupt): {path}")
 
     return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+
+
+def read_image_tensor(path: Path) -> torch.Tensor:
+    """Load an image from disk as a float32 CHW tensor in [0, 1], RGB order.
+
+    Args:
+        path: Path to the image file.
+
+    Returns:
+        Tensor of shape ``(3, H, W)``.
+
+    Raises:
+        FileNotFoundError: If the image cannot be read.
+        ValueError: If the image has zero dimensions.
+    """
+    path = Path(path)
+    img = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    if img is None:
+        raise FileNotFoundError(f"Could not read image: {path}")
+
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    tensor = torch.from_numpy(img.astype(np.float32) / 255.0)
+    tensor = tensor.permute(2, 0, 1).contiguous()
+
+    if any(d == 0 for d in tensor.shape):
+        raise ValueError(f"Image loaded with zero-dimension tensor {tuple(tensor.shape)}: {path}")
+    return tensor
 
 
 def write_image(image: np.ndarray, path: Path) -> None:

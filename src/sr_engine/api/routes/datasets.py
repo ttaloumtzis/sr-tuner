@@ -223,7 +223,7 @@ async def serve_dataset_image(
     pairs = data.get("pairs", [])
 
     if pairs:
-        # Normal path: use manifest pairs
+        # Normal path: use manifest pairs (order from manifest.json)
         if index < 0 or index >= len(pairs):
             raise HTTPException(404, f"Pair index {index} out of range (0-{len(pairs) - 1})")
         rel_path = pairs[index].get(kind, "")
@@ -232,9 +232,11 @@ async def serve_dataset_image(
         full_path = (dataset_path / rel_path).resolve()
         if not full_path.is_relative_to(ws_root):
             raise HTTPException(403, "Image path escapes the workspace")
+        ordering = "manifest"
     else:
         # Fallback: scan HR/ and LR/ directories (covers merged datasets
         # and any other case where the manifest pairs list is empty)
+        # Order is natural-sort (by filename)
         kind_dir = dataset_path / ("HR" if kind == "hr" else "LR")
         if not kind_dir.is_dir():
             raise HTTPException(404, f"No '{kind.upper()}/' directory for dataset")
@@ -244,10 +246,17 @@ async def serve_dataset_image(
         full_path = files[index].resolve()
         if not full_path.is_relative_to(ws_root):
             raise HTTPException(403, "Image path escapes the workspace")
+        ordering = "natural-sort"
 
     if not full_path.is_file():
         raise HTTPException(404, f"Image file not found: {full_path}")
-    return FileResponse(str(full_path), filename=full_path.name)
+
+    from fastapi.responses import FileResponse
+    return FileResponse(
+        str(full_path),
+        filename=full_path.name,
+        headers={"X-Image-Ordering": ordering},
+    )
 
 
 @router.get("")

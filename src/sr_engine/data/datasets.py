@@ -3,37 +3,11 @@
 import json
 from pathlib import Path
 
-import cv2
-import numpy as np
 import torch
 from torch.utils.data import Dataset
 
 from sr_engine.data.image_files import pair_hr_lr
-
-
-def _load_image_tensor(path: Path) -> torch.Tensor:
-    """Load an image from disk as a float32 CHW tensor in [0, 1], RGB order.
-
-    Args:
-        path: Path to the image file.
-
-    Returns:
-        Tensor of shape ``(3, H, W)``.
-
-    Raises:
-        ValueError: If the image cannot be read.
-    """
-    img = cv2.imread(str(path), cv2.IMREAD_COLOR)
-    if img is None:
-        raise ValueError(f"Failed to read image (missing or corrupt): {path}")
-
-    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    tensor = torch.from_numpy(img.astype(np.float32) / 255.0)
-    tensor = tensor.permute(2, 0, 1).contiguous()
-
-    if any(d == 0 for d in tensor.shape):
-        raise ValueError(f"Image loaded with zero-dimension tensor {tuple(tensor.shape)}: {path}")
-    return tensor
+from sr_engine.utils.io import read_image_tensor
 
 
 class PairedImageFolderDataset(Dataset):
@@ -145,8 +119,8 @@ class PairedImageFolderDataset(Dataset):
         """
         hr_path, lr_path = self.pairs[index]
 
-        hr_tensor = _load_image_tensor(hr_path)
-        lr_tensor = _load_image_tensor(lr_path)
+        hr_tensor = read_image_tensor(hr_path)
+        lr_tensor = read_image_tensor(lr_path)
 
         if self.transform is not None:
             lr_tensor, hr_tensor = self.transform(lr_tensor, hr_tensor)

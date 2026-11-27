@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -524,10 +525,11 @@ class Workspace:
 
     @staticmethod
     def _safe_rmtree(path: Path) -> None:
-        """Delete a directory tree without following symlinks.
+        """Delete a directory tree without following symlinks or junctions.
 
-        Never follows symlinks. If manual cleanup leaves leftovers (e.g., due
-        to permission errors), retries with a non-following shutil.rmtree.
+        Uses shutil.rmtree with an onerror handler that skips symlinks and
+        Windows junctions (reparse points). This is simpler and more robust
+        than manual os.walk cleanup.
         """
         # If path itself is a symlink, remove the symlink and return.
         # Never follow it.
@@ -538,32 +540,30 @@ class Workspace:
         except OSError:
             pass
 
-        # Walk bottom-up, removing files and empty dirs without following symlinks.
-        for root, dirs, files in os.walk(path, topdown=False, followlinks=False):
-            for f in files:
+        def _skip_symlink(func, path_str, excinfo):
+            # Skip symlinks and Windows junctions (reparse points)
+            try:
+                # Use lstat to check the link itself, not the target
+                if os.path.islink(path_str):
+                    return  # Skip symlinks
+            except OSError:
+                pass
+            # On Windows, also check for junction points (FILE_ATTRIBUTE_REPARSE_POINT)
+            # Only run this check on Windows
+            if sys.platform == "win32":
                 try:
-                    os.unlink(os.path.join(root, f))
-                except OSError:
+                    import stat
+                    # Use lstat to check the link itself, not the target
+                    st = os.lstat(path_str)
+                    # 0x400 = FILE_ATTRIBUTE_REPARSE_POINT (junction/symlink)
+                    if hasattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT') and (st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                        return
+                except (OSError, AttributeError):
                     pass
-            for d in dirs:
-                try:
-                    os.rmdir(os.path.join(root, d))
-                except OSError:
-                    pass
-        try:
-            os.rmdir(path)
-        except OSError:
-            # Fallback: use shutil.rmtree with a custom onerror that skips symlinks.
-            # This handles edge cases like unremovable files, permission issues.
-            def _skip_symlink(func, path, excinfo):
-                try:
-                    if os.path.islink(path):
-                        return  # Skip symlinks
-                except OSError:
-                    pass
-                # Re-raise for non-symlink errors
-                raise
-            shutil.rmtree(path, onerror=_skip_symlink)
+            # Re-raise for non-symlink errors
+            raise
+
+        shutil.rmtree(path, onerror=_skip_symlink)
 
     def get_run_path(self, instance: str) -> Path:
         """Return a new timestamp-based run directory (creates it).
