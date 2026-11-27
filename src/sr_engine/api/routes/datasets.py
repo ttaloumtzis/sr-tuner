@@ -1,5 +1,4 @@
 import json
-import shutil
 import threading
 from pathlib import Path
 
@@ -40,7 +39,7 @@ async def finalize_dataset(params: DatasetFinalizeParams, ws: Workspace = Depend
     The source directory is never modified.
     """
     path = Path(params.path).resolve()
-    if not str(path).startswith(str(ws.path)):
+    if not path.is_relative_to(ws.path.resolve()):
         raise HTTPException(403, "Path is outside the workspace")
     if not path.is_dir():
         raise HTTPException(400, f"Not a directory: {params.path}")
@@ -80,7 +79,7 @@ async def build_dataset(params: DatasetBuildParams, ws: Workspace = Depends(get_
 @router.post("/validate")
 async def validate_dataset(params: DatasetValidateParams, ws: Workspace = Depends(get_workspace)):
     path = Path(params.path).resolve()
-    if not str(path).startswith(str(ws.path)):
+    if not path.is_relative_to(ws.path.resolve()):
         raise HTTPException(403, "Path is outside the workspace")
     from sr_engine.data.dataset_validator import validate
     report = validate(path)
@@ -90,7 +89,7 @@ async def validate_dataset(params: DatasetValidateParams, ws: Workspace = Depend
 @router.post("/validate-async")
 async def validate_dataset_async(params: DatasetValidateParams, ws: Workspace = Depends(get_workspace)):
     path = Path(params.path).resolve()
-    if not str(path).startswith(str(ws.path)):
+    if not path.is_relative_to(ws.path.resolve()):
         raise HTTPException(403, "Path is outside the workspace")
     from sr_engine.api.app import events, tasks
     from sr_engine.api.workers import run_dataset_validate
@@ -108,7 +107,7 @@ async def validate_dataset_async(params: DatasetValidateParams, ws: Workspace = 
 @router.post("/health")
 async def health_check(params: DatasetHealthParams, ws: Workspace = Depends(get_workspace)):
     path = Path(params.path).resolve()
-    if not str(path).startswith(str(ws.path)):
+    if not path.is_relative_to(ws.path.resolve()):
         raise HTTPException(403, "Path is outside the workspace")
     from sr_engine.api.app import events, tasks
     from sr_engine.api.workers import run_dataset_health
@@ -129,7 +128,7 @@ async def get_health_report(
     ws: Workspace = Depends(get_workspace),
 ):
     dataset_path = Path(path).resolve()
-    if not str(dataset_path).startswith(str(ws.path)):
+    if not dataset_path.is_relative_to(ws.path.resolve()):
         raise HTTPException(403, "Path is outside the workspace")
     from sr_engine.data.dataset_health import load_health_report
 
@@ -142,7 +141,7 @@ async def get_health_report(
 @router.post("/merge")
 async def merge(params: DatasetMergeParams, ws: Workspace = Depends(get_workspace)):
     input_path = Path(params.input).resolve()
-    if not str(input_path).startswith(str(ws.path)):
+    if not input_path.is_relative_to(ws.path.resolve()):
         raise HTTPException(403, "Input path is outside the workspace")
     from sr_engine.api.app import events, tasks
     from sr_engine.api.workers import run_dataset_merge
@@ -168,7 +167,7 @@ async def merge(params: DatasetMergeParams, ws: Workspace = Depends(get_workspac
 @router.post("/prune")
 async def prune_dataset(params: DatasetPruneParams, ws: Workspace = Depends(get_workspace)):
     path = Path(params.path).resolve()
-    if not str(path).startswith(str(ws.path)):
+    if not path.is_relative_to(ws.path.resolve()):
         raise HTTPException(403, "Path is outside the workspace")
     from sr_engine.api.app import events, tasks
     from sr_engine.api.workers import run_dataset_prune
@@ -188,12 +187,12 @@ async def delete_dataset(
     dataset_name: str,
     ws: Workspace = Depends(get_workspace),
 ):
-    dataset_path = ws.path / "datasets" / dataset_name
-    if not dataset_path.is_dir():
-        raise HTTPException(404, f"Dataset '{dataset_name}' not found")
-    if not str(dataset_path).startswith(str(ws.path)):
-        raise HTTPException(403, "Path is outside the workspace")
-    shutil.rmtree(dataset_path)
+    try:
+        ws.delete_dataset(dataset_name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
     return {"deleted": dataset_name}
 
 
@@ -204,7 +203,14 @@ async def serve_dataset_image(
     index: int,
     ws: Workspace = Depends(get_workspace),
 ):
-    dataset_path = ws.path / "datasets" / dataset_name
+    # Workspace root is the ultimate containment boundary.
+    ws_root = ws.path.resolve()
+    dataset_path = (ws_root / "datasets" / dataset_name).resolve()
+    # Ensure dataset_path is inside workspace datasets root.
+    datasets_root = (ws_root / "datasets").resolve()
+    if dataset_path == datasets_root or not dataset_path.is_relative_to(datasets_root):
+        raise HTTPException(404, "Dataset not found")
+
     manifest_path = dataset_path / "manifest.json"
     if not manifest_path.is_file():
         raise HTTPException(404, "Manifest not found for dataset")
@@ -224,6 +230,8 @@ async def serve_dataset_image(
         if not rel_path:
             raise HTTPException(404, f"No '{kind}' path for pair {index}")
         full_path = (dataset_path / rel_path).resolve()
+        if not full_path.is_relative_to(ws_root):
+            raise HTTPException(403, "Image path escapes the workspace")
     else:
         # Fallback: scan HR/ and LR/ directories (covers merged datasets
         # and any other case where the manifest pairs list is empty)
@@ -234,9 +242,9 @@ async def serve_dataset_image(
         if index < 0 or index >= len(files):
             raise HTTPException(404, f"Pair index {index} out of range (0-{len(files) - 1})")
         full_path = files[index].resolve()
+        if not full_path.is_relative_to(ws_root):
+            raise HTTPException(403, "Image path escapes the workspace")
 
-    if not str(full_path).startswith(str(ws.path)):
-        raise HTTPException(403, "Path outside workspace")
     if not full_path.is_file():
         raise HTTPException(404, f"Image file not found: {full_path}")
     return FileResponse(str(full_path), filename=full_path.name)

@@ -303,7 +303,7 @@ class TestBuildFromVideo:
         assert not (tmp_path / "out").exists()
 
     def test_cleans_up_on_validation_failure(self, sample_video, tmp_path):
-        """Output directory should be removed when validation fails."""
+        """On validation failure, temp directory is cleaned up; out_dir is untouched until success."""
         out_dir = tmp_path / "out"
         hr_file = out_dir / "HR" / "frame_0000.png"
         lr_file = out_dir / "LR" / "frame_0000.png"
@@ -328,4 +328,9 @@ class TestBuildFromVideo:
                             out_dir=out_dir,
                             config={"scale": 4},
                         )
-        assert not out_dir.exists()
+        # New behavior: out_dir is never created/touched until successful rename.
+        # Temp directory is cleaned up automatically.
+        # The pre-existing out_dir (with HR/LR subdirs) remains untouched.
+        assert out_dir.exists()
+        assert (out_dir / "HR").exists()
+        assert (out_dir / "LR").exists()

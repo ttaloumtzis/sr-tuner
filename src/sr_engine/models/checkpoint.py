@@ -145,6 +145,10 @@ def load_checkpoint(
 
     Returns:
         A dict with at least ``state_dict``, ``step``, and ``config`` keys.
+
+    Raises:
+        ValueError: If the checkpoint cannot be loaded with weights_only=True.
+            This is a security measure — older checkpoints must be re-saved.
     """
     path = Path(path)
     if not path.is_file():
@@ -152,21 +156,11 @@ def load_checkpoint(
 
     try:
         checkpoint = torch.load(path, map_location=map_location, weights_only=True)
-    except Exception:
-        # Broad except — intentional across PyTorch versions.
-        # Some PyTorch builds raise RuntimeError for weights-only
-        # incompatibility, while others raise UnpicklingError or TypeError
-        # (especially on Windows or with older torch versions). Catching
-        # Exception here lets us retry with weights_only=False without a
-        # version-gated dispatch.
-        import warnings
-        warnings.warn(
-            f"Loading checkpoint with weights_only=False at '{path}'. "
-            "This is unsafe for untrusted sources. Re-save with a current "
-            "PyTorch version to silence this warning.",
-            FutureWarning, stacklevel=2,
-        )
-        checkpoint = torch.load(path, map_location=map_location, weights_only=False)
+    except Exception as exc:
+        raise ValueError(
+            f"Checkpoint at '{path}' cannot be loaded safely (weights_only=True failed). "
+            "Re-save it with a current PyTorch version."
+        ) from exc
 
     if load_ema:
         ema_state = checkpoint.get("ema_state_dict")

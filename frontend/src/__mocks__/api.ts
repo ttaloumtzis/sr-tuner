@@ -24,7 +24,6 @@ export const listJobs = vi.fn();
 export const getJobStatus = vi.fn();
 export const cancelJob = vi.fn();
 export const getEnv = vi.fn();
-export const exportModel = vi.fn();
 export const validateDataset = vi.fn();
 export const getInstanceVersions = vi.fn();
 export const estimateTrainingVram = vi.fn();

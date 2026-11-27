@@ -38,18 +38,9 @@ def natural_key(path: Path) -> list:
 def list_images(directory: Path) -> list[Path]:
     """Return all supported image files in *directory*, naturally sorted.
 
-    Args:
-        directory: Directory to scan.
-
-    Returns:
-        Sorted list of image file paths (files only, no recursion).
+    Delegates to :func:`scan_image_paths`, which uses ``os.scandir``.
     """
-    if not directory.is_dir():
-        return []
-    return sorted(
-        (p for p in directory.iterdir() if p.is_file() and is_supported_image(p)),
-        key=natural_key,
-    )
+    return scan_image_paths(directory)
 
 
 def scan_image_paths(directory: Path) -> list[Path]:

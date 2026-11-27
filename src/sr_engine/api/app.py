@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import structlog
 from contextlib import asynccontextmanager
@@ -20,13 +21,28 @@ events = SSEEventManager()
 tasks = BackgroundTaskManager()
 
 
+# Allowed origins for CORS — Tauri app + Vite dev server
+_ALLOWED_ORIGINS = [
+    "http://localhost:1420",       # Vite dev server (tauri.conf.json devUrl)
+    "tauri://localhost",           # Tauri v2, Linux/macOS
+    "http://tauri.localhost",      # Tauri v2, Windows
+    "https://tauri.localhost",     # Tauri v2, Windows (secure variant)
+]
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging()
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+    events.bind_loop(asyncio.get_running_loop())
     log.info("API server starting up")
-    yield
-    log.info("API server shutting down")
+    try:
+        yield
+    finally:
+        # Drop all event queues on shutdown to prevent memory leaks.
+        for job_id in list(events._queues.keys()):
+            events._drop(job_id)
+        log.info("API server shutting down")
 
 
 app = FastAPI(
@@ -39,8 +55,8 @@ app.add_middleware(RequestLogMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_ALLOWED_ORIGINS,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -72,8 +88,6 @@ async def event_stream(job_id: str):
                 yield event
         except Exception:
             log.warning("SSE client disconnected for job %s", job_id)
-        finally:
-            events.cleanup(job_id)
 
     return StreamingResponse(generate(), media_type="text/event-stream")
 

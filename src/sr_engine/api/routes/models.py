@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 
 from sr_engine.api.deps import get_configs, get_workspace
-from sr_engine.api.schemas import CreateInstanceParams, ExportParams, ModelInfo, ModelInstance, ModelVersion
+from sr_engine.api.schemas import CreateInstanceParams, ModelInfo, ModelInstance, ModelVersion
 from sr_engine.utils.config import DefaultConfigs
 from sr_engine.workspace import Workspace
 
@@ -53,6 +53,8 @@ async def instance_info(name: str, ws: Workspace = Depends(get_workspace)):
         inst = ws.get_model_instance(name)
     except FileNotFoundError as e:
         raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     mi = ModelInstance(name=inst.name, path=str(inst.path))
     _enrich_instance(ws, mi)
     return mi
@@ -67,26 +69,11 @@ async def create_instance(params: CreateInstanceParams, ws: Workspace = Depends(
         inst = ws.create_model_instance(params.name.strip(), config_with_meta)
     except FileExistsError as e:
         raise HTTPException(409, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     mi = ModelInstance(name=inst.name, path=str(inst.path))
     _enrich_instance(ws, mi)
     return mi
-
-
-@router.post("/instances/{name}/export")
-async def export_model(name: str, params: ExportParams, ws: Workspace = Depends(get_workspace)):
-    from sr_engine.models.checkpoint import export_checkpoint
-
-    try:
-        inst = ws.get_model_instance(name)
-    except FileNotFoundError as e:
-        raise HTTPException(404, str(e))
-    ckpt_path = params.output or str(inst.path / "checkpoints" / "latest.pt")
-    out_path = export_checkpoint(
-        Path(ckpt_path),
-        export_format=params.format,
-        output_path=Path(params.output) if params.output else None,
-    )
-    return {"output": str(out_path), "format": params.format}
 
 
 @router.get("/instances/{name}/versions", response_model=list[ModelVersion])
@@ -95,6 +82,8 @@ async def instance_versions(name: str, ws: Workspace = Depends(get_workspace)):
         ws.get_model_instance(name)
     except FileNotFoundError as e:
         raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     return ws.list_model_versions(name)
 
 
@@ -104,6 +93,8 @@ async def delete_instance(name: str, ws: Workspace = Depends(get_workspace)):
         ws.delete_model_instance(name)
     except FileNotFoundError as e:
         raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     return {"deleted": name}
 
 

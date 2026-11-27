@@ -55,7 +55,7 @@ async def train_start(params: TrainParams, ws: Workspace = Depends(get_workspace
 
 
 @router.post("/validate-dataset")
-async def validate_dataset(params: TrainParams, ws: Workspace = Depends(get_workspace)):
+def validate_dataset(params: TrainParams, ws: Workspace = Depends(get_workspace)):
     dataset_path = ws.resolve_dataset(ws.path / "datasets" / params.dataset) if params.dataset else None
     if not dataset_path or not dataset_path.exists():
         from fastapi import HTTPException

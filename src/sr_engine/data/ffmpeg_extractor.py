@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import shutil
 import subprocess
 import threading
@@ -236,12 +237,13 @@ class FFmpegExtractor:
         def _poll_progress() -> None:
             nonlocal last_count
             while not stop_polling.is_set() and proc.poll() is None:
-                count = len(list(out_dir.glob("*.png")))
+                with os.scandir(out_dir) as entries:
+                    count = sum(1 for e in entries if e.name.endswith(".png"))
                 delta = count - last_count
                 if delta > 0:
                     reporter.update(delta)
                     last_count = count
-                stop_polling.wait(0.5)
+                stop_polling.wait(2.0)
 
         poll_thread = threading.Thread(target=_poll_progress, daemon=True)
         poll_thread.start()

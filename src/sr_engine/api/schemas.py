@@ -49,11 +49,6 @@ class ModelVersion(BaseModel):
     metadata: dict | None = None
     has_weights: bool = False
 
-class ExportParams(BaseModel):
-    instance: str
-    format: str = Field(pattern="^(pth|onnx|torchscript|safetensors)$")
-    output: str | None = None
-
 # ── Runs ──────────────────────────────────────────────────────────────
 
 class RunInfo(BaseModel):
@@ -116,7 +111,11 @@ class DatasetMergeParams(BaseModel):
     out: str | None = None
     scale: int | None = None
     name: str | None = None
-    keep_sources: bool = False
+    # Default True for API (safer default: merge does not destroy originals).
+    # CLI defaults to False (--keep-sources flag required to preserve) to preserve
+    # existing CLI behavior. This intentional divergence means API callers keep
+    # sources by default while CLI users delete by default unless they opt in.
+    keep_sources: bool = True
     input_datasets: list[str] | None = None
 
 class DatasetPruneParams(BaseModel):
@@ -269,9 +268,6 @@ class JobStatus(BaseModel):
     error: str | None = None
     result: dict | None = None
     config: dict | None = None
-
-class JobList(BaseModel):
-    jobs: list[JobStatus]
 
 class JobAccepted(BaseModel):
     job_id: str

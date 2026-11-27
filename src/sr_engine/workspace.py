@@ -1,6 +1,7 @@
 """Workspace discovery, initialisation, model instances, versioning, and dataset resolution."""
 
 import json
+import os
 import re
 import shutil
 from dataclasses import dataclass
@@ -21,6 +22,45 @@ RUN_STATUSES = {"running", "finished", "failed", "stopped"}
 
 RUN_INFERRED_STATUS = "interrupted"
 """Status assigned when a run was writing but no live job backs it up."""
+
+# Reject only path separators, NUL, control chars, and Windows reserved names.
+# Windows reserved: CON, PRN, AUX, NUL, COM1-9, LPT1-9 (with optional extension).
+# We only block the bare names; extensions are allowed.
+_WINDOWS_RESERVED = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
+def _safe_name(name: str) -> str:
+    """Reject names that could escape their parent directory or are reserved.
+
+    Note: NFC normalization prevents normalization-form bypasses but does not
+    block Unicode homographs (visually identical characters with different
+    codepoints, e.g., Cyrillic 'а' vs Latin 'a'). For a single-user local
+    tool this is acceptable; shared/multi-tenant deployments should add
+    confusable-character detection (e.g., via the `confusables` library).
+    """
+    import unicodedata
+    if not name:
+        raise ValueError("Invalid name: empty")
+    # Normalize to NFC to prevent homograph/normalization bypasses
+    name = unicodedata.normalize("NFC", name)
+    # Explicitly reject "." and ".."
+    if name in (".", ".."):
+        raise ValueError(f"Invalid name: {name!r}")
+    # Must be a single path component (no separators)
+    if Path(name).name != name:
+        raise ValueError(f"Invalid name: {name!r}")
+    # Check Windows reserved names (case-insensitive, with or without extension)
+    base = name.split(".")[0].upper()
+    if base in _WINDOWS_RESERVED:
+        raise ValueError(f"Invalid name: {name!r} (reserved)")
+    # Block NUL and control characters
+    if any(ord(c) < 32 or c == "\x7f" for c in name):
+        raise ValueError(f"Invalid name: {name!r}")
+    return name
 
 
 @dataclass
@@ -195,6 +235,22 @@ class Workspace:
             f"(checked CWD: {resolved_cwd}, workspace: {resolved_ws})"
         )
 
+    def delete_dataset(self, name: str) -> None:
+        """Delete a dataset directory by name.
+
+        Raises:
+            ValueError: If the name is invalid or escapes the datasets directory.
+            FileNotFoundError: If the dataset does not exist.
+        """
+        _safe_name(name)
+        datasets_root = (self.path / "datasets").resolve()
+        dataset_path = (datasets_root / name).resolve()
+        if dataset_path == datasets_root or not dataset_path.is_relative_to(datasets_root):
+            raise ValueError(f"Invalid dataset name: {name!r}")
+        if not dataset_path.is_dir():
+            raise FileNotFoundError(f"Dataset '{name}' not found")
+        self._safe_rmtree(dataset_path)
+
     # ── Model instance API ──────────────────────────────────────────
 
     def create_model_instance(self, name: str, arch_config: dict) -> ModelInstance:
@@ -212,7 +268,9 @@ class Workspace:
 
         Raises:
             FileExistsError: If the instance already exists.
+            ValueError: If the name is invalid.
         """
+        _safe_name(name)
         inst_path = self.path / "models" / name
         if inst_path.exists():
             raise FileExistsError(
@@ -240,7 +298,9 @@ class Workspace:
 
         Raises:
             FileNotFoundError: If the instance does not exist.
+            ValueError: If the name is invalid.
         """
+        _safe_name(name)
         inst_path = self.path / "models" / name
         if not inst_path.is_dir():
             raise FileNotFoundError(
@@ -429,11 +489,13 @@ class Workspace:
 
         Raises:
             FileNotFoundError: If the instance does not exist.
+            ValueError: If the name is invalid.
         """
+        _safe_name(name)
         inst_path = self.path / "models" / name
         if not inst_path.is_dir():
             raise FileNotFoundError(f"Model instance '{name}' not found")
-        shutil.rmtree(inst_path)
+        self._safe_rmtree(inst_path)
 
     def delete_model_version(self, instance_name: str, version: str) -> None:
         """Remove a specific version directory for a model instance.
@@ -446,6 +508,7 @@ class Workspace:
             FileNotFoundError: If the instance or version does not exist.
             ValueError: If the version tag is invalid or attempts path traversal.
         """
+        _safe_name(instance_name)
         if not re.fullmatch(r"v\d+", version):
             raise ValueError(f"Invalid version tag: {version!r}")
         inst_path = self.path / "models" / instance_name
@@ -457,7 +520,50 @@ class Workspace:
             raise FileNotFoundError(
                 f"Version '{version}' not found for instance '{instance_name}'"
             )
-        shutil.rmtree(v_path)
+        self._safe_rmtree(v_path)
+
+    @staticmethod
+    def _safe_rmtree(path: Path) -> None:
+        """Delete a directory tree without following symlinks.
+
+        Never follows symlinks. If manual cleanup leaves leftovers (e.g., due
+        to permission errors), retries with a non-following shutil.rmtree.
+        """
+        # If path itself is a symlink, remove the symlink and return.
+        # Never follow it.
+        try:
+            if path.is_symlink():
+                path.unlink()
+                return
+        except OSError:
+            pass
+
+        # Walk bottom-up, removing files and empty dirs without following symlinks.
+        for root, dirs, files in os.walk(path, topdown=False, followlinks=False):
+            for f in files:
+                try:
+                    os.unlink(os.path.join(root, f))
+                except OSError:
+                    pass
+            for d in dirs:
+                try:
+                    os.rmdir(os.path.join(root, d))
+                except OSError:
+                    pass
+        try:
+            os.rmdir(path)
+        except OSError:
+            # Fallback: use shutil.rmtree with a custom onerror that skips symlinks.
+            # This handles edge cases like unremovable files, permission issues.
+            def _skip_symlink(func, path, excinfo):
+                try:
+                    if os.path.islink(path):
+                        return  # Skip symlinks
+                except OSError:
+                    pass
+                # Re-raise for non-symlink errors
+                raise
+            shutil.rmtree(path, onerror=_skip_symlink)
 
     def get_run_path(self, instance: str) -> Path:
         """Return a new timestamp-based run directory (creates it).
@@ -669,6 +775,7 @@ class Workspace:
             FileNotFoundError: If the instance or run does not exist.
             ValueError: If ``run_id`` is not a valid run directory name.
         """
+        _safe_name(run_id)
         inst_path = self.path / "models" / instance
         if not inst_path.is_dir():
             raise FileNotFoundError(f"Model instance '{instance}' not found")
@@ -678,4 +785,4 @@ class Workspace:
         run_dir = (runs_root / run_id).resolve()
         if run_dir.parent != runs_root or not run_dir.is_dir():
             raise FileNotFoundError(f"Run not found: {instance}/{run_id}")
-        shutil.rmtree(run_dir)
+        self._safe_rmtree(run_dir)

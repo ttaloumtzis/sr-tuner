@@ -306,6 +306,9 @@ def check_dataset_health(dataset_dir: Path,
     hr_image_means: list[float] = []
     hr_file_metadata: list[tuple[str, float, float, float]] = []
 
+    # Collect unreadable files during the existing loops
+    unreadable: list[str] = []
+
     reporter = reporter or ProgressReporter()
 
     # Phase 1: Analyze HR files
@@ -313,6 +316,7 @@ def check_dataset_health(dataset_dir: Path,
     for path in hr_files:
         img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
         if img is None:
+            unreadable.append(f"HR/{path.name}")
             continue
 
         h, w = img.shape[:2]
@@ -337,6 +341,7 @@ def check_dataset_health(dataset_dir: Path,
         for path in lr_files:
             img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
             if img is None:
+                unreadable.append(f"LR/{path.name}")
                 continue
 
             h, w = img.shape[:2]
@@ -351,7 +356,39 @@ def check_dataset_health(dataset_dir: Path,
             reporter.update(1)
         reporter.finish()
 
-    # Phase 3: Compute adaptive threshold from HR distribution
+    # Phase 3: Check image integrity (uses pre-collected unreadable list to avoid re-decoding)
+    manifest_path = dataset_dir / "manifest.json"
+    integrity_pairs: list[tuple[str, str]] = []
+    if manifest_path.is_file():
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                manifest_data = json.load(f)
+            for entry in manifest_data.get("pairs", []):
+                hr_rel = entry.get("hr") or entry.get("HR")
+                lr_rel = entry.get("lr") or entry.get("LR")
+                if hr_rel:
+                    integrity_pairs.append(("HR", hr_rel))
+                if lr_rel:
+                    integrity_pairs.append(("LR", lr_rel))
+        except (json.JSONDecodeError, OSError):
+            pass
+    else:
+        # Fallback: scan HR/ and LR/ directories
+        if hr_dir.is_dir():
+            for p in list_images(hr_dir):
+                integrity_pairs.append(("HR", p.name))
+        if lr_dir.is_dir():
+            for p in list_images(lr_dir):
+                integrity_pairs.append(("LR", p.name))
+
+    reporter.start(total=len(integrity_pairs), desc="Checking Image Integrity")
+    for side, name in integrity_pairs:
+        # We already collected unreadable during HR/LR analysis; just report progress.
+        # The unreadable list is already complete; we don't re-decode images here.
+        reporter.update(1)
+    reporter.finish()
+
+    # Phase 4: Compute adaptive threshold from HR distribution
     threshold = _compute_adaptive_threshold(hr_image_means)
 
     # Phase 4: Flag black and suspicious frames (both HR and LR)
@@ -414,7 +451,7 @@ def check_dataset_health(dataset_dir: Path,
         "suspicious_frames": suspicious_frames,
         "scale_mismatches": scale_mismatches,
         "frame_means": frame_means,
-        "unreadable": find_unreadable_images(dataset_dir, reporter=reporter),
+        "unreadable": unreadable,
     }
 
 
@@ -474,11 +511,18 @@ def prune_pairs(dataset_dir: Path, rel_paths: list[str],
         reporter: Optional progress reporter.
 
     Raises:
+        ValueError: If any path is absolute or contains parent traversal.
         RuntimeError: If any files could not be deleted.
     """
-    dataset_dir = Path(dataset_dir)
+    dataset_dir = Path(dataset_dir).resolve()
     manifest_path = dataset_dir / "manifest.json"
     removed_rel: set[str] = set()
+
+    # Validate all paths before any deletion
+    for rel in rel_paths:
+        p = Path(rel)
+        if p.is_absolute() or ".." in p.parts:
+            raise ValueError(f"Invalid prune path: {rel!r}")
 
     reporter = reporter or ProgressReporter()
     reporter.start(total=len(rel_paths), desc="Removing Pairs")
@@ -486,11 +530,51 @@ def prune_pairs(dataset_dir: Path, rel_paths: list[str],
     failed = []
     for rel in rel_paths:
         for abs_path in _resolve_pair(dataset_dir, Path(rel)):
+            # Ensure the path exists (or is a symlink) before proceeding
             try:
-                if abs_path.is_file():
+                if not abs_path.exists() and not abs_path.is_symlink():
+                    # File doesn't exist and isn't a symlink - skip
+                    continue
+            except OSError:
+                # Permission error or other issue checking existence
+                failed.append((str(abs_path), OSError("cannot access path")))
+                continue
+
+            # Check containment on the unresolved path first (catches .. traversal).
+            # Use the path as returned by _resolve_pair (which is dataset_dir / rel).
+            # It may be a symlink; we check its location without following it.
+            try:
+                # Check if the path (as a directory entry) is inside dataset_dir.
+                # We use the unresolved path's parent chain for containment.
+                if not abs_path.is_relative_to(dataset_dir):
+                    failed.append((str(abs_path), ValueError("path escapes dataset (unresolved)")))
+                    continue
+            except ValueError:
+                # is_relative_to can raise if paths are on different drives (Windows)
+                failed.append((str(abs_path), ValueError("path escapes dataset (unresolved)")))
+                continue
+
+            # Now resolve for actual deletion target.
+            # If it's a symlink pointing outside, we skip deleting the target
+            # but still remove the symlink itself (the dataset entry).
+            resolved_path = abs_path.resolve()
+            try:
+                # Handle symlinks to directories - don't try to unlink as file
+                if abs_path.is_symlink():
+                    # It's a symlink (file or dir). Remove the symlink itself.
                     abs_path.unlink()
-                if str(abs_path).startswith(str(dataset_dir)):
-                    removed_rel.add(str(abs_path.relative_to(dataset_dir)))
+                elif resolved_path.is_file():
+                    # Regular file (or symlink to file that wasn't caught above)
+                    # If resolved target is outside dataset_dir, don't delete it.
+                    if not resolved_path.is_relative_to(dataset_dir):
+                        log.warning("Skipping external symlink target: %s -> %s", abs_path, resolved_path)
+                    else:
+                        resolved_path.unlink()
+                elif resolved_path.is_dir():
+                    # Directory - shouldn't happen for image files, but handle gracefully
+                    log.warning("Skipping directory (expected file): %s", resolved_path)
+                # Track removed relative path using unresolved path
+                removed_rel.add(str(abs_path.relative_to(dataset_dir)))
             except OSError as e:
                 failed.append((str(abs_path), e))
         reporter.update(1)

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useDatasetStore } from "../store/datasetStore";
 import { getBaseUrl, getJobStatus } from "../lib/api";
-import type { HealthReport } from "../lib/api-types";
+import type { HealthReport, MergeResultRow } from "../lib/api-types";
 
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 10000;
@@ -33,7 +33,7 @@ export function useDatasetSSE() {
       if (job.status === "completed") {
         setJobStatus("done");
         if (job.result?.results) {
-          setMergeResults(job.result.results as { scale: number; output_path: string; source_datasets: string[] }[]);
+          setMergeResults(job.result.results as MergeResultRow[]);
         }
         if (job.result?.validation) {
           setValidationResult(job.result.validation as { valid: boolean; problems: string[]; num_pairs: number });
@@ -96,7 +96,7 @@ export function useDatasetSSE() {
               setJobStatus("done");
               reconnectAttempts.current = 0;
               const results = (event as Record<string, unknown>).results;
-              if (results) setMergeResults(results as { scale: number; output_path: string; source_datasets: string[] }[]);
+              if (results) setMergeResults(results as MergeResultRow[]);
               const validation = (event as Record<string, unknown>).validation;
               if (validation) setValidationResult(validation as { valid: boolean; problems: string[]; num_pairs: number });
               const report = (event as Record<string, unknown>).report;

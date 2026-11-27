@@ -14,6 +14,14 @@ export interface ProgressStep {
   status: "active" | "done" | "pending";
 }
 
+export interface MergeResultRow {
+  scale: number;
+  output_path: string;
+  source_datasets: string[];
+  sources_kept?: boolean;
+  sources_skipped?: string[];
+}
+
 export interface VideoFileEntry {
   name: string;
   path: string;
@@ -82,7 +90,7 @@ interface DatasetState {
   jobDatasetPath: string | null;
   jobHealthReport: HealthReport | null;
   progressSteps: ProgressStep[];
-  mergeResults: { scale: number; output_path: string; source_datasets: string[] }[] | null;
+  mergeResults: MergeResultRow[] | null;
   validationResult: { valid: boolean; problems: string[]; num_pairs: number } | null;
 
   setSubTab: (tab: DatasetSubTab) => void;
@@ -142,7 +150,7 @@ interface DatasetState {
   updateProgressStep: (stepId: number, current: number) => void;
   finishProgressStep: (stepId: number) => void;
   clearJob: () => void;
-  setMergeResults: (results: { scale: number; output_path: string; source_datasets: string[] }[] | null) => void;
+  setMergeResults: (results: MergeResultRow[] | null) => void;
   setValidationResult: (result: { valid: boolean; problems: string[]; num_pairs: number } | null) => void;
 }
 
@@ -196,7 +204,7 @@ export const useDatasetStore = create<DatasetState>((set) => ({
   videoFile: null,
 
   mergeCustomName: "",
-  mergeKeepSources: false,
+  mergeKeepSources: true,
   mergeScaleFilter: null,
 
   jobId: null,

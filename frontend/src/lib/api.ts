@@ -1,4 +1,4 @@
-import type { DatasetInfo, DatasetInspectInfo, DatasetFinalizeParams, HealthReport, JobAccepted, JobStatus, WorkspaceInfo, TrainParams, TrainLossConfig, InferParams, EnvInfo, VramProbeResult, DatasetBuildParams, DatasetValidateParams, DatasetHealthParams, DatasetMergeParams, ExportParams, ModelInstance, ModelVersion, ModelRuns, CheckpointEntry } from "./api-types";
+import type { DatasetInfo, DatasetInspectInfo, DatasetFinalizeParams, HealthReport, JobAccepted, JobStatus, WorkspaceInfo, TrainParams, TrainLossConfig, InferParams, EnvInfo, VramProbeResult, DatasetBuildParams, DatasetValidateParams, DatasetHealthParams, DatasetMergeParams, ModelInstance, ModelVersion, ModelRuns, CheckpointEntry } from "./api-types";
 
 let BASE_URL = "http://localhost:8765";
 
@@ -63,7 +63,6 @@ export const initWorkspace = (path?: string) => request<WorkspaceInfo>("POST", "
 export const listModels = () => request<{ name: string }[]>("GET", "/api/models");
 export const listInstances = () => request<ModelInstance[]>("GET", "/api/models/instances");
 export const getInstance = (name: string) => request<ModelInstance>("GET", `/api/models/instances/${name}`);
-export const exportModel = (name: string, params: ExportParams) => request<{ output: string }>("POST", `/api/models/instances/${name}/export`, params);
 export const getInstanceVersions = (name: string) => request<ModelVersion[]>("GET", `/api/models/instances/${encodeURIComponent(name)}/versions`);
 export const deleteInstance = (name: string) => request<{ deleted: string }>("DELETE", `/api/models/instances/${encodeURIComponent(name)}`);
 export const deleteVersion = (instance: string, tag: string) =>

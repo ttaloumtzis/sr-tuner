@@ -1,8 +1,9 @@
 """Dataset builder — orchestrates video -> HR/LR folder output."""
 import json
+import secrets
+import shutil
 import threading
 from pathlib import Path
-import shutil
 from typing import Optional
 
 import cv2
@@ -218,8 +219,21 @@ def build_from_video(
 
     Returns the path to *out_dir*.
     """
-    out_dir_hr = out_dir / "HR"
-    out_dir_lr = out_dir / "LR"
+    # Use a temporary directory to avoid TOCTOU and partial builds.
+    # Build everything in a temp dir, then atomically rename to out_dir.
+    tmp_dir = out_dir.parent / f".tmp_{out_dir.name}_{secrets.token_hex(8)}"
+    
+    try:
+        tmp_dir.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        # Extremely unlikely collision; retry once with new random suffix
+        tmp_dir = out_dir.parent / f".tmp_{out_dir.name}_{secrets.token_hex(8)}"
+        tmp_dir.mkdir(parents=True, exist_ok=False)
+
+    out_dir_hr = tmp_dir / "HR"
+    out_dir_lr = tmp_dir / "LR"
+    out_dir_hr.mkdir(parents=True, exist_ok=False)
+    out_dir_lr.mkdir(parents=True, exist_ok=False)
 
     try:
         # 1. Extract the video frames to HR subfolder
@@ -262,6 +276,8 @@ def build_from_video(
 
         # Build the temporary manifest metadata block first so the validator
         # can read the configured scale factor dynamically.
+        # Compute relative paths from filenames since we know the structure:
+        # all HR files are in HR/ and all LR files are in LR/.
         manifest_data = {
             "config": {
                 "scale": config.get("scale", 4),
@@ -270,20 +286,20 @@ def build_from_video(
             },
             "pairs": [
                 {
-                    "hr": str(hr.relative_to(out_dir)),
-                    "lr": str(lr.relative_to(out_dir)),
+                    "hr": f"HR/{hr.name}",
+                    "lr": f"LR/{lr.name}",
                 }
                 for hr, lr in hr_lr_pairs
             ],
         }
 
         # Write the manifest file BEFORE validating so the validator can audit it
-        manifest_path = out_dir / "manifest.json"
+        manifest_path = tmp_dir / "manifest.json"
         with open(manifest_path, "w", encoding="utf-8") as f:
             json.dump(manifest_data, f, indent=4, ensure_ascii=False)
 
         # 3. Comprehensive Deep Integrity Verification
-        report = validate(out_dir, reporter=reporter)
+        report = validate(tmp_dir, reporter=reporter)
         if not report.ok:
             # If verification fails, clean up the bad manifest to keep things unstable/invalidated
             if manifest_path.exists():
@@ -292,15 +308,27 @@ def build_from_video(
             # Structure problems list into a clean message
             error_msg = "\n- ".join(report.problems)
             raise RuntimeError(
-                f"Dataset validation failed for '{out_dir}'! Found the following problems:\n- {error_msg}"
+                f"Dataset validation failed for '{tmp_dir}'! Found the following problems:\n- {error_msg}"
             )
 
     except Exception:
         # On any failure, clean up the partial output directory so retries
         # don't encounter stale files from the aborted build.
-        if out_dir.exists():
-            shutil.rmtree(out_dir)
+        if tmp_dir.exists():
+            shutil.rmtree(tmp_dir)
         raise
+
+    # Atomically move temp directory to final location
+    try:
+        if out_dir.exists():
+            # Target exists (should not happen since we checked), remove it
+            shutil.rmtree(out_dir)
+        tmp_dir.rename(out_dir)
+    except OSError as e:
+        # If rename fails, clean up temp and re-raise
+        if tmp_dir.exists():
+            shutil.rmtree(tmp_dir)
+        raise RuntimeError(f"Failed to finalize dataset at {out_dir}: {e}") from e
 
     log.info("Successfully verified and built a stable dataset with %d pairs at: %s", report.num_pairs, out_dir)
     return out_dir
@@ -334,6 +362,9 @@ def build_from_preprocessed(
         raise ValueError(f"No source images found inside the HR directory: {hr_dir}")
 
     # 3. Write a tentative manifest.json file so the validator has its audit target
+    # Backup existing manifest first so we can restore it if validation fails.
+    old_manifest = manifest_path.read_bytes() if manifest_path.is_file() else None
+
     hr_lr_pairs = pair_hr_lr(hr_dir, lr_dir)
     scale = _validate_scale(float(config.get("scale", 4)))
     pairs = [
@@ -358,9 +389,11 @@ def build_from_preprocessed(
     # 4. Trigger Deep Validation Scan
     report = validate(dataset_dir, reporter=reporter)
     if not report.ok:
-        # Self-cleaning: purge the generated manifest if structural rules are broken
-        if manifest_path.exists():
-            manifest_path.unlink()
+        # Restore previous manifest or remove the one we just wrote
+        if old_manifest is None:
+            manifest_path.unlink(missing_ok=True)
+        else:
+            manifest_path.write_bytes(old_manifest)
 
         error_msg = "\n- ".join(report.problems)
         raise RuntimeError(

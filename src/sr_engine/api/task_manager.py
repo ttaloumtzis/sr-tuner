@@ -58,6 +58,9 @@ class BackgroundTaskManager:
         self._lock = threading.Lock()
 
     def create_job(self, job_type: str, params: dict | None = None) -> str:
+        # Drop old terminal records before creating a new one.
+        # Must be called before acquiring the lock to avoid re-entering.
+        self.cleanup_old()
         job_id = f"{job_type}_{int(time.time())}_{uuid4().hex[:8]}"
         with self._lock:
             self._tasks[job_id] = TaskRecord(

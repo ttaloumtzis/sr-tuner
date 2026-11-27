@@ -1,10 +1,5 @@
 import { Panel } from "../../../components/ui/Panel";
-
-interface MergeResultRow {
-  scale: number;
-  output_path: string;
-  source_datasets: string[];
-}
+import type { MergeResultRow } from "../../../lib/api-types";
 
 export function MergeResults({
   results,
@@ -27,6 +22,11 @@ export function MergeResults({
         {!keepSources && (
           <span style={{ fontSize: 10, color: "var(--amber)", fontStyle: "italic" }}>
             Source datasets have been removed.
+          </span>
+        )}
+        {results.some((r) => r.sources_skipped && r.sources_skipped.length > 0) && (
+          <span style={{ fontSize: 10, color: "var(--amber)", fontStyle: "italic" }}>
+            Some source datasets were kept (outside workspace).
           </span>
         )}
       </div>

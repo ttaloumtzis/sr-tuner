@@ -8,7 +8,7 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
-from sr_engine.data.image_files import list_images, pair_hr_lr
+from sr_engine.data.image_files import pair_hr_lr
 
 
 def _load_image_tensor(path: Path) -> torch.Tensor:

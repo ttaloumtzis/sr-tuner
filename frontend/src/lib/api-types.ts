@@ -14,12 +14,6 @@ export interface ModelInstance {
   config?: Record<string, unknown>;
 }
 
-export interface ExportParams {
-  instance: string;
-  format: "pth" | "onnx" | "torchscript" | "safetensors";
-  output?: string;
-}
-
 export interface DatasetInfo {
   name: string;
   path: string;
@@ -220,6 +214,14 @@ export interface DatasetMergeParams {
   name?: string;
   keep_sources?: boolean;
   input_datasets?: string[];
+}
+
+export interface MergeResultRow {
+  scale: number;
+  output_path: string;
+  source_datasets: string[];
+  sources_kept?: boolean;
+  sources_skipped?: string[];
 }
 
 export interface ImagePairInfo {

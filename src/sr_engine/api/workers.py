@@ -1,7 +1,6 @@
 import json
 import multiprocessing
 import os
-import shutil
 import threading
 import time
 from datetime import datetime, timezone
@@ -559,12 +558,15 @@ def run_inference(
 def run_dataset_build(
     job_id: str,
     params: dict,
-    ws: Workspace | None,
+    ws: Workspace,
     cfg_loader: DefaultConfigs,
     tasks: BackgroundTaskManager,
     events: SSEEventManager,
 ) -> None:
-    """Build a dataset in a background thread."""
+    """Build a dataset in a background thread.
+
+    Requires a Workspace for output containment validation.
+    """
     tasks.start_job(job_id)
     structlog.contextvars.bind_contextvars(job_id=job_id)
     t0 = time.time()
@@ -573,8 +575,14 @@ def run_dataset_build(
         out = params.get("out")
         out_path = Path(out) if out else None
 
-        if ws and out_path is None and input_path.is_file():
+        if out_path is None and input_path.is_file():
             out_path = ws.path / "datasets" / input_path.stem
+
+        # Containment check: output must be inside the workspace datasets folder.
+        if out_path is not None:
+            datasets_root = (ws.path / "datasets").resolve()
+            if not out_path.resolve().is_relative_to(datasets_root):
+                raise ValueError("Output directory must be inside the workspace datasets folder")
 
         cfg = cfg_loader.get_dataset_config()
 
@@ -639,8 +647,8 @@ def run_dataset_merge(
 
         sse = SSEProgressReporter(events, job_id)
 
-        datasets_root = Path(params["input"])
-        out_dir = Path(params["out"]) if params.get("out") else None
+        datasets_root = Path(params["input"]).resolve()
+        out_dir = Path(params["out"]).resolve() if params.get("out") else None
 
         results = merge_datasets(
             datasets_root=datasets_root,
@@ -652,14 +660,37 @@ def run_dataset_merge(
         )
 
         results_dict = [
-            {"scale": r.scale, "output_path": str(r.output_path), "source_datasets": [str(s) for s in r.source_datasets]}
+            {
+                "scale": r.scale,
+                "output_path": str(r.output_path),
+                "source_datasets": [str(s) for s in r.source_datasets],
+                "sources_kept": params.get("keep_sources", True),
+                "sources_skipped": [],
+            }
             for r in results
         ]
 
-        if not params.get("keep_sources", False):
-            for r in results:
-                for src in r.source_datasets:
-                    shutil.rmtree(src)
+        if not params.get("keep_sources", True):
+            # Collect all sources first; if ANY escape the datasets root,
+            # skip ALL deletions to avoid partial cleanup.
+            all_sources = [src for r in results for src in r.source_datasets]
+            outside = [src for src in all_sources if not Path(src).resolve().is_relative_to(datasets_root)]
+            if outside:
+                # At least one source is outside the datasets root: skip ALL deletions
+                for src in outside:
+                    log.warning("Refusing to delete source outside datasets root: %s", src)
+                results_dict = [
+                    {
+                        **d,
+                        "sources_kept": True,
+                        "sources_skipped": [s for s in d["source_datasets"] if s in outside],
+                    }
+                    for d in results_dict
+                ]
+            else:
+                # All sources are inside the datasets root: safe to delete all
+                for src in all_sources:
+                    Workspace._safe_rmtree(Path(src).resolve())
 
         events.publish(job_id, {"type": "done", "elapsed_seconds": time.time() - t0, "results": results_dict})
         tasks.complete_job(job_id, {"results": results_dict})
