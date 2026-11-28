@@ -104,6 +104,18 @@ export default function App() {
   const settingsOpen = useThemeStore((s) => s.settingsOpen);
   const setSettingsOpen = useThemeStore((s) => s.setSettingsOpen);
 
+  // Keyboard shortcut: Cmd/Ctrl+, to open settings
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+        e.preventDefault();
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [setSettingsOpen]);
+
   // Initialize theme on mount
   useEffect(() => {
     const active = useThemeStore.getState().getActiveTheme();
