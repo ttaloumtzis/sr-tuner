@@ -6,8 +6,10 @@ import { TabBar } from "./components/shell/TabBar";
 import { StatusBar } from "./components/shell/StatusBar";
 import { ErrorRouter } from "./components/shell/ErrorRouter";
 import { ConnectionErrorDialog } from "./components/shell/ConnectionErrorDialog";
+import { SettingsModal } from "./components/shell/SettingsModal";
 import { useProjectStore } from "./store/projectStore";
 import { useUiStore } from "./store/uiStore";
+import { useThemeStore } from "./store/themeStore";
 import { useSSEConnection } from "./hooks/useSSEConnection";
 import { useTrainingSSE } from "./hooks/useTrainingSSE";
 import { initApiUrl, initWorkspace } from "./lib/api";
@@ -99,6 +101,19 @@ export default function App() {
   const setShowWizard = useUiStore((s) => s.setShowWizard);
   const setWorkspaceReady = useUiStore((s) => s.setWorkspaceReady);
   const setWorkspaceError = useUiStore((s) => s.setWorkspaceError);
+  const settingsOpen = useThemeStore((s) => s.settingsOpen);
+  const setSettingsOpen = useThemeStore((s) => s.setSettingsOpen);
+
+  // Initialize theme on mount
+  useEffect(() => {
+    const active = useThemeStore.getState().getActiveTheme();
+    if (active) {
+      const root = document.documentElement;
+      (Object.entries(active.colors) as [string, string][]).forEach(([key, value]) => {
+        root.style.setProperty(`--${key}`, value);
+      });
+    }
+  }, []);
 
   useEffect(() => {
     initApiUrl();
@@ -199,6 +214,7 @@ export default function App() {
     <ToastProvider>
       {content}
       <ConnectionErrorDialog open={showDialog} onRetry={retry} onExit={handleExit} />
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </ToastProvider>
   );
 }

@@ -5,21 +5,22 @@ import { useTrainingStore } from "../../store/trainingStore";
 interface Tab {
   id: TabId;
   label: string;
-  n: number;
 }
 
 const TABS: Tab[] = [
-  { id: "dataset",     label: "Dataset Setup",      n: 1 },
-  { id: "model",       label: "Model Config",        n: 2 },
-  { id: "training",    label: "Training Setup",      n: 3 },
-  { id: "metrics",     label: "Live Metrics",        n: 4 },
-  { id: "checkpoints", label: "Runs & Checkpoints",  n: 5 },
-  { id: "inference",   label: "Inference",           n: 6 },
+  { id: "dataset",     label: "Dataset Setup" },
+  { id: "model",       label: "Model Config" },
+  { id: "training",    label: "Training Setup" },
+  { id: "metrics",     label: "Live Metrics" },
+  { id: "checkpoints", label: "Runs & Checkpoints" },
+  { id: "inference",   label: "Inference" },
 ];
 
 function PulsingDot() {
   return (
     <span
+      role="status"
+      aria-label="Training in progress"
       style={{
         display: "inline-block",
         width: 6,
@@ -54,8 +55,8 @@ function TabButton({ tab, active, showDot, onClick }: TabButtonProps) {
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 4,
-        padding: "0 14px",
+        gap: 6,
+        padding: "0 16px",
         background: "none",
         border: "none",
         borderBottom: active
@@ -64,6 +65,7 @@ function TabButton({ tab, active, showDot, onClick }: TabButtonProps) {
         color: active ? "var(--text)" : hovered ? "var(--text)" : "var(--muted)",
         fontSize: 12,
         fontFamily: "var(--font-sans)",
+        fontWeight: active ? 500 : 400,
         cursor: "pointer",
         whiteSpace: "nowrap",
         transition: "color 0.12s ease, border-color 0.12s ease",
@@ -71,9 +73,6 @@ function TabButton({ tab, active, showDot, onClick }: TabButtonProps) {
         height: "100%",
       }}
     >
-      <span style={{ color: active ? "var(--green)" : "var(--dim)", fontSize: 10 }}>
-        {tab.n}
-      </span>
       {tab.label}
       {showDot && <PulsingDot />}
     </button>

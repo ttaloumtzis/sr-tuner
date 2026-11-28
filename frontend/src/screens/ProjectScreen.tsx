@@ -7,6 +7,7 @@ import { ActionCard } from "./ActionCard";
 import { NewProjectForm } from "./NewProjectForm";
 import { RecentList } from "./RecentList";
 import { loadRecent, removeRecent, type RecentEntry } from "./recentProjects";
+import { SettingsButton } from "../components/shell/SettingsButton";
 
 export { addToRecent, type RecentEntry } from "./recentProjects";
 
@@ -127,19 +128,22 @@ export function ProjectScreen() {
       >
         {/* Logo / title block */}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 26,
-              fontWeight: 700,
-              color: "var(--green)",
-              letterSpacing: "0.04em",
-            }}
-          >
-            SR TUNER
-          </span>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 26,
+                fontWeight: 700,
+                color: "var(--green)",
+                letterSpacing: "0.04em",
+              }}
+            >
+              SR TUNER
+            </span>
+            <SettingsButton size="lg" />
+          </div>
           <span style={{ fontSize: 12, color: "var(--muted)" }}>
-            Super-resolution model training &amp; fine-tuning
+            Super-resolution model training & fine-tuning
           </span>
         </div>
 

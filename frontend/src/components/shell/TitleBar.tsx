@@ -1,9 +1,7 @@
-import { useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useSaveTrigger } from "../../lib/useSaveTrigger";
 import { useProjectStore } from "../../store/projectStore";
 import { parentFromProjFile } from "../../lib/path";
-import { SettingsModal } from "./SettingsModal";
 
 function TrafficLights() {
   const win = getCurrentWindow();
@@ -34,7 +32,6 @@ function TrafficLights() {
 export function TitleBar() {
   const project = useProjectStore((s) => s.project);
   const { saving, triggerSave } = useSaveTrigger();
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const name = project?.name ?? "";
   const filePath = project?.filePath ?? "";
@@ -58,15 +55,6 @@ export function TitleBar() {
         )}
       </div>
 
-      <button
-        onClick={() => setSettingsOpen(true)}
-        className="titlebar-icon-btn"
-        title="Settings"
-        aria-label="Open settings"
-      >
-        ⚙
-      </button>
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <button
         onClick={triggerSave}
         className={`titlebar-save titlebar-save-${saving ? "on" : "off"}`}

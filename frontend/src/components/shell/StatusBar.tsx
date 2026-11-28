@@ -3,6 +3,7 @@ import { useProjectStore } from "../../store/projectStore";
 import { useTrainingStore } from "../../store/trainingStore";
 import { useRunConfigStore } from "../../store/runConfigStore";
 import { getEnv } from "../../lib/api";
+import { SettingsButton } from "./SettingsButton";
 
 function etaMmSs(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -55,6 +56,7 @@ export function StatusBar() {
         {deviceName && (
           <span style={{ color: "var(--muted)" }}>{deviceName}</span>
         )}
+        <SettingsButton size="sm" />
         <button
           onClick={closeProject}
           style={{
@@ -66,12 +68,12 @@ export function StatusBar() {
             cursor: "pointer",
             padding: 0,
           }}
-          onMouseEnter={(e) =>
-            ((e.target as HTMLButtonElement).style.color = "var(--text)")
-          }
-          onMouseLeave={(e) =>
-            ((e.target as HTMLButtonElement).style.color = "var(--muted)")
-          }
+          onMouseEnter={(e) => {
+            (e.target as HTMLButtonElement).style.color = "var(--text)";
+          }}
+          onMouseLeave={(e) => {
+            (e.target as HTMLButtonElement).style.color = "var(--muted)";
+          }}
           title="Return to project list"
         >
           ← projects
