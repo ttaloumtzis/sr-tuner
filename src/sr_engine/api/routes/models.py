@@ -2,12 +2,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from sr_engine.api.deps import get_configs, get_workspace
+from sr_engine.api.deps import get_configs, get_workspace, require_auth
 from sr_engine.api.schemas import CreateInstanceParams, ModelInfo, ModelInstance, ModelVersion
 from sr_engine.utils.config import DefaultConfigs
 from sr_engine.workspace import Workspace
 
-router = APIRouter(prefix="/api/models", tags=["models"])
+router = APIRouter(prefix="/api/models", tags=["models"], dependencies=[Depends(require_auth)])
 
 
 def _enrich_instance(ws: Workspace, inst: ModelInstance) -> ModelInstance:

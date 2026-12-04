@@ -1,6 +1,8 @@
 """VGG19 weights download and cache management for perceptual/style losses."""
 
 import os
+import threading
+import time
 from pathlib import Path
 from urllib.error import URLError
 
@@ -13,6 +15,42 @@ def get_vgg_cache_dir() -> Path:
     Uses torch.hub default cache directory.
     """
     return Path(torch.hub.get_dir()) / "checkpoints"
+
+
+def _run_with_timeout(func, timeout_seconds: int, *args, **kwargs):
+    """Run a function with a hard timeout using a thread.
+
+    Args:
+        func: Callable to execute.
+        timeout_seconds: Maximum time to wait.
+        *args, **kwargs: Arguments passed to func.
+
+    Returns:
+        The result of func(*args, **kwargs).
+
+    Raises:
+        TimeoutError: If func does not complete within timeout_seconds.
+        Exception: Any exception raised by func.
+    """
+    result = []
+    exc = []
+
+    def target():
+        try:
+            result.append(func(*args, **kwargs))
+        except Exception as e:
+            exc.append(e)
+
+    thread = threading.Thread(target=target, daemon=True)
+    thread.start()
+    thread.join(timeout=timeout_seconds)
+    if thread.is_alive():
+        # Thread still running — timeout exceeded.
+        # Can't kill the thread in Python, but we can abandon it.
+        raise TimeoutError(f"Operation timed out after {timeout_seconds} seconds")
+    if exc:
+        raise exc[0]
+    return result[0]
 
 
 def download_vgg19_weights(
@@ -28,7 +66,7 @@ def download_vgg19_weights(
     Args:
         cache_dir: Custom cache directory. Defaults to torch.hub cache.
         max_retries: Number of download retry attempts.
-        timeout: Download timeout in seconds (ignored on older torch versions).
+        timeout: Download timeout in seconds (enforced by thread watchdog).
 
     Returns:
         Path to the downloaded weights file.
@@ -65,23 +103,26 @@ def download_vgg19_weights(
     for attempt in range(1, max_retries + 1):
         try:
             # Use torch.hub.load_state_dict_from_url which handles caching and retries
-            # timeout parameter not supported in older torch versions
-            try:
-                state_dict = torch.hub.load_state_dict_from_url(
-                    url,
-                    model_dir=str(cache_dir),
-                    progress=True,
-                    check_hash=True,
-                    timeout=timeout,
-                )
-            except TypeError:
-                # Older torch versions don't support timeout parameter
-                state_dict = torch.hub.load_state_dict_from_url(
-                    url,
-                    model_dir=str(cache_dir),
-                    progress=True,
-                    check_hash=True,
-                )
+            # timeout parameter not supported in older torch versions; use thread watchdog
+            def _download():
+                try:
+                    return torch.hub.load_state_dict_from_url(
+                        url,
+                        model_dir=str(cache_dir),
+                        progress=True,
+                        check_hash=True,
+                        timeout=timeout,
+                    )
+                except TypeError:
+                    # Older torch versions don't support timeout parameter
+                    return torch.hub.load_state_dict_from_url(
+                        url,
+                        model_dir=str(cache_dir),
+                        progress=True,
+                        check_hash=True,
+                    )
+
+            state_dict = _run_with_timeout(_download, timeout)
             # Save explicitly to ensure file exists
             torch.save(state_dict, weight_path)
             log_info(f"VGG19 weights downloaded successfully on attempt {attempt}")
@@ -91,6 +132,11 @@ def download_vgg19_weights(
             log_warning(f"VGG19 download attempt {attempt}/{max_retries} failed: {e}")
             if attempt < max_retries:
                 time.sleep(2 ** attempt)  # Exponential backoff
+        except TimeoutError as e:
+            last_error = e
+            log_warning(f"VGG19 download attempt {attempt}/{max_retries} timed out: {e}")
+            if attempt < max_retries:
+                time.sleep(2 ** attempt)
         except Exception as e:
             last_error = e
             log_warning(f"VGG19 download attempt {attempt}/{max_retries} failed with unexpected error: {e}")
@@ -107,12 +153,14 @@ def download_vgg19_weights(
 def load_vgg19_features(
     layer_ids: list[str] | None = None,
     cache_dir: Path | None = None,
+    timeout: int = 60,
 ) -> torch.nn.Module:
     """Load VGG19 feature extractor from local cache or download.
 
     Args:
         layer_ids: VGG19 layer names to extract. Defaults to ["relu5_4"].
         cache_dir: Custom cache directory.
+        timeout: Download timeout in seconds (enforced by thread watchdog).
 
     Returns:
         VGG19 feature extractor (nn.Sequential) up to the max requested layer.
@@ -145,23 +193,32 @@ def load_vgg19_features(
         if weight_path.exists():
             state_dict = torch.load(weight_path, map_location="cpu", weights_only=True)
         else:
-            # Download with retries (timeout not supported in older torch)
-            try:
-                state_dict = torch.hub.load_state_dict_from_url(
-                    url,
-                    model_dir=str(cache_dir),
-                    progress=True,
-                    check_hash=True,
-                    timeout=60,
-                )
-            except TypeError:
-                # Older torch versions don't support timeout parameter
-                state_dict = torch.hub.load_state_dict_from_url(
-                    url,
-                    model_dir=str(cache_dir),
-                    progress=True,
-                    check_hash=True,
-                )
+            # Download with retries (timeout not supported in older torch); use thread watchdog
+            def _download():
+                try:
+                    return torch.hub.load_state_dict_from_url(
+                        url,
+                        model_dir=str(cache_dir),
+                        progress=True,
+                        check_hash=True,
+                        timeout=timeout,
+                    )
+                except TypeError:
+                    # Older torch versions don't support timeout parameter
+                    return torch.hub.load_state_dict_from_url(
+                        url,
+                        model_dir=str(cache_dir),
+                        progress=True,
+                        check_hash=True,
+                    )
+
+            state_dict = _run_with_timeout(_download, timeout)
+    except TimeoutError as e:
+        raise RuntimeError(
+            f"VGG19 download timed out after {timeout} seconds. "
+            f"Run 'python -m sr_engine.models.vgg_weights' to pre-download, "
+            f"or check your internet connection/proxy settings."
+        ) from e
     except Exception as e:
         raise RuntimeError(
             f"Failed to load VGG19 weights from cache ({weight_path}) or download. "

@@ -4,13 +4,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from sr_engine.api.deps import get_configs, get_workspace
+from sr_engine.api.deps import get_configs, get_workspace, require_auth
 from sr_engine.api.schemas import TrainParams, VramProbeParams
 from sr_engine.data.dataset_validator import validate
 from sr_engine.utils.config import DefaultConfigs
 from sr_engine.workspace import Workspace
 
-router = APIRouter(prefix="/api/train", tags=["training"])
+router = APIRouter(prefix="/api/train", tags=["training"], dependencies=[Depends(require_auth)])
 _executor = ThreadPoolExecutor(max_workers=1)
 
 

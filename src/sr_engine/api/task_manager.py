@@ -25,6 +25,14 @@ def unregister_subprocess_cancel_event(job_id: str) -> None:
     _subprocess_cancel_events.pop(job_id, None)
 
 
+def _now() -> float:
+    """Monotonic timestamp for internal deadline/age calculations.
+
+    Use time.monotonic() which is immune to system clock changes.
+    """
+    return time.monotonic()
+
+
 @dataclass
 class TaskRecord:
     job_id: str
@@ -94,13 +102,13 @@ class BackgroundTaskManager:
         # Drop old terminal records before creating a new one.
         # Must be called before acquiring the lock to avoid re-entering.
         self.cleanup_old(max_tasks=1000)
-        job_id = f"{job_type}_{int(time.time())}_{uuid4().hex[:8]}"
+        job_id = f"{job_type}_{int(_now())}_{uuid4().hex[:8]}"
         with self._lock:
             self._tasks[job_id] = TaskRecord(
                 job_id=job_id,
                 job_type=job_type,
                 status="pending",
-                created_at=time.time(),
+                created_at=_now(),
                 params=params,
             )
         return job_id
@@ -110,14 +118,14 @@ class BackgroundTaskManager:
             rec = self._tasks.get(job_id)
             if rec:
                 rec.status = "running"
-                rec.started_at = time.time()
+                rec.started_at = _now()
 
     def complete_job(self, job_id: str, result: dict | None = None) -> None:
         with self._lock:
             rec = self._tasks.get(job_id)
             if rec:
                 rec.status = "completed"
-                rec.completed_at = time.time()
+                rec.completed_at = _now()
                 rec.result = result
 
     def fail_job(self, job_id: str, error: str) -> None:
@@ -125,7 +133,7 @@ class BackgroundTaskManager:
             rec = self._tasks.get(job_id)
             if rec:
                 rec.status = "failed"
-                rec.completed_at = time.time()
+                rec.completed_at = _now()
                 rec.error = error
 
     def cancel_job(self, job_id: str) -> bool:
@@ -137,7 +145,7 @@ class BackgroundTaskManager:
                 return True
             rec.cancel_event.set()
             rec.status = "cancelled"
-            rec.completed_at = time.time()
+            rec.completed_at = _now()
         return True
 
     def get_job(self, job_id: str) -> TaskRecord | None:
@@ -149,7 +157,7 @@ class BackgroundTaskManager:
             return list(self._tasks.values())
 
     def cleanup_old(self, max_age_hours: int = 24, max_tasks: int = 1000) -> None:
-        cutoff = time.time() - max_age_hours * 3600
+        cutoff = _now() - max_age_hours * 3600
         with self._lock:
             # First, remove old tasks
             self._tasks = {

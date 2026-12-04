@@ -444,7 +444,8 @@ def run_inference(
             if model:
                 # Run-checkpoint path: architecture from the owning instance's
                 # config.yaml, weights from the checkpoint file.
-                ckpt = load_checkpoint(Path(model), map_location="cpu")
+                # Load directly to target device to avoid double memory (CPU + device).
+                ckpt = load_checkpoint(Path(model), map_location=device)
                 loaded_model = build_model(arch, inst_cfg)
                 try:
                     loaded_model.load_state_dict(ckpt["state_dict"])
@@ -457,10 +458,11 @@ def run_inference(
                 v_path = ws.resolve_version(instance, version)
                 if not v_path:
                     raise FileNotFoundError(f"No version found for instance '{instance}'")
-                state_dict = torch.load(v_path, weights_only=True, map_location="cpu")
+                # Load directly to target device to avoid double memory (CPU + device).
+                state_dict = torch.load(v_path, weights_only=True, map_location=device)
                 loaded_model = build_model(arch, inst_cfg)
                 loaded_model.load_state_dict(state_dict)
-            loaded_model = loaded_model.to(device).eval()
+            loaded_model.eval()
             model_scale = int(inst_cfg.get("scale", 4))
         elif model:
             loaded_model, model_scale = load_model(Path(model), device)

@@ -6,7 +6,7 @@ import time
 
 log = logging.getLogger(__name__)
 
-_MAX_QUEUE = 10000  # Increased from 1000 to reduce overflow
+_MAX_QUEUE = 1000  # Reduced from 10000 to bound memory
 _OVERFLOW_LOG_INTERVAL = 60.0  # Log overflow warning at most once per 60s per job
 
 
@@ -19,6 +19,7 @@ class SSEEventManager:
 
     def __init__(self) -> None:
         self._queues: dict[str, asyncio.Queue] = {}
+        self._queue_to_job: dict[asyncio.Queue, str] = {}  # Reverse index for O(1) job_id lookup
         self._overflow_counts: dict[str, int] = {}
         self._last_overflow_log: dict[str, float] = {}
         self._lock = threading.Lock()
@@ -31,7 +32,9 @@ class SSEEventManager:
     def _get_or_create(self, job_id: str) -> asyncio.Queue:
         with self._lock:
             if job_id not in self._queues:
-                self._queues[job_id] = asyncio.Queue(maxsize=_MAX_QUEUE)
+                q = asyncio.Queue(maxsize=_MAX_QUEUE)
+                self._queues[job_id] = q
+                self._queue_to_job[q] = job_id
             return self._queues[job_id]
 
     def _enqueue(self, q: asyncio.Queue, event: dict | None) -> None:
@@ -44,8 +47,8 @@ class SSEEventManager:
             except asyncio.QueueEmpty:
                 pass
             q.put_nowait(event)
-            # Track overflow for logging
-            job_id = next((jid for jid, qq in self._queues.items() if qq is q), None)
+            # Track overflow for logging (O(1) via reverse index)
+            job_id = self._queue_to_job.get(q)
             if job_id:
                 self._overflow_counts[job_id] = self._overflow_counts.get(job_id, 0) + 1
 
@@ -54,7 +57,9 @@ class SSEEventManager:
 
     def _drop(self, job_id: str) -> None:
         with self._lock:
-            self._queues.pop(job_id, None)
+            q = self._queues.pop(job_id, None)
+            if q:
+                self._queue_to_job.pop(q, None)
             self._overflow_counts.pop(job_id, None)
             self._last_overflow_log.pop(job_id, None)
 

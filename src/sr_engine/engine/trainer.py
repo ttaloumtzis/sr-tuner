@@ -668,7 +668,7 @@ class Trainer:
 
             if use_cpu_offload:
                 del val_model
-                torch.cuda.empty_cache()
+            torch.cuda.empty_cache()
 
         self.model.train()
 

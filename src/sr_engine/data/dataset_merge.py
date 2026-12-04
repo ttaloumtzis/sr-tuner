@@ -1,6 +1,8 @@
 """Dataset merge — combines multiple datasets into one per scale group."""
 
+import errno
 import json
+import os
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,6 +13,21 @@ from sr_engine.utils.logging import get_logger
 from sr_engine.utils.progress import ProgressReporter
 
 log = get_logger(__name__)
+
+
+def _link_or_copy(src: Path, dst: Path) -> None:
+    """Create a hardlink if on the same device, otherwise copy.
+
+    Hardlinks are instant and space-efficient. On cross-device (EXDEV)
+    or permission errors, fall back to a regular copy.
+    """
+    try:
+        os.link(src, dst)
+    except OSError as e:
+        if e.errno in (errno.EXDEV, errno.EPERM, errno.EACCES):
+            shutil.copy2(src, dst)
+        else:
+            raise
 
 
 @dataclass
@@ -258,8 +275,8 @@ def merge_datasets(
                     index = f"{total_pairs:06d}"
                     hr_dst = tmp_hr / f"{index}{hr_src.suffix}"
                     lr_dst = tmp_lr / f"{index}{lr_src.suffix}"
-                    shutil.copy2(hr_src, hr_dst)
-                    shutil.copy2(lr_src, lr_dst)
+                    _link_or_copy(hr_src, hr_dst)
+                    _link_or_copy(lr_src, lr_dst)
                     pairs.append({
                         "hr": str(hr_dst.relative_to(tmp_dir)),
                         "lr": str(lr_dst.relative_to(tmp_dir)),

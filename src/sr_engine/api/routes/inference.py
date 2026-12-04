@@ -2,11 +2,11 @@ import threading
 
 from fastapi import APIRouter, Depends
 
-from sr_engine.api.deps import get_workspace
+from sr_engine.api.deps import get_workspace, require_auth
 from sr_engine.api.schemas import InferParams
 from sr_engine.workspace import Workspace
 
-router = APIRouter(prefix="/api/infer", tags=["inference"])
+router = APIRouter(prefix="/api/infer", tags=["inference"], dependencies=[Depends(require_auth)])
 
 
 @router.post("/start")

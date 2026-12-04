@@ -12,7 +12,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from sr_engine.api.deps import get_workspace
+from sr_engine.api.deps import get_workspace, require_auth
 from sr_engine.api.schemas import (
     CheckpointMetrics,
     ModelRuns,
@@ -21,7 +21,7 @@ from sr_engine.api.schemas import (
 )
 from sr_engine.workspace import Workspace
 
-router = APIRouter(prefix="/api/runs", tags=["runs"])
+router = APIRouter(prefix="/api/runs", tags=["runs"], dependencies=[Depends(require_auth)])
 
 
 def _instance_meta(inst) -> dict:

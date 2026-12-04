@@ -555,9 +555,11 @@ class Workspace:
                     import stat
                     # Use lstat to check the link itself, not the target
                     st = os.lstat(path_str)
-                    # 0x400 = FILE_ATTRIBUTE_REPARSE_POINT (junction/symlink)
-                    if hasattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT') and (st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT):
-                        return
+                    # Check if the stat result has st_file_attributes (Python 3.8+)
+                    if hasattr(st, 'st_file_attributes'):
+                        # 0x400 = FILE_ATTRIBUTE_REPARSE_POINT (junction/symlink)
+                        if hasattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT') and (st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                            return
                 except (OSError, AttributeError):
                     pass
             # Re-raise for non-symlink errors

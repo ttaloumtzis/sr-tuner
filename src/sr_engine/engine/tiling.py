@@ -7,16 +7,15 @@ def _compute_starts(dim_size: int, tile_size: int, stride: int) -> list[int]:
     """Compute tile start offsets along one dimension.
 
     Walks forward in steps of *stride*, then clamps the final tile so it
-    ends exactly at *dim_size* (rather than leaving a small ragged tile
-    hanging off the edge). Every tile has exactly *tile_size* extent.
+    ends exactly at *dim_size*. Every tile has exactly *tile_size* extent.
     """
     if dim_size <= tile_size:
         return [0]
 
     starts = list(range(0, dim_size - tile_size + 1, stride))
-    last_valid_start = dim_size - tile_size
-    if starts[-1] != last_valid_start:
-        starts.append(last_valid_start)
+    last = dim_size - tile_size
+    if starts[-1] != last:
+        starts.append(last)
     return starts
 
 

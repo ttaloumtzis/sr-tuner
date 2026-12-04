@@ -334,12 +334,14 @@ def batch_degrade(
                 if lr_path is not None:
                     pairs.append((hr_path, lr_path))
                 reporter.update(1)
-        except (BrokenPipeError, BrokenProcessPool):
-            logger.warning(
-                "Degradation worker crashed after %d/%d frames. "
-                "Returning partial results.",
-                len(pairs), len(hr_paths),
-            )
+        except concurrent.futures.process.BrokenProcessPool as e:
+            # Worker process crashed — do not return partial results silently.
+            # Re-raise with context so caller can fail fast and report the root cause.
+            logger.error("Degradation worker pool crashed after %d/%d frames: %s", len(pairs), len(hr_paths), e)
+            raise RuntimeError(
+                f"Degradation worker crashed ({len(pairs)}/{len(hr_paths)} frames completed). "
+                f"Check worker logs for the root cause (e.g., OpenCV codec issues, OOM)."
+            ) from e
 
     reporter.finish()
 

@@ -187,44 +187,6 @@ def _extract_color_data(img: np.ndarray, channels_summary: Counter) -> np.ndarra
         return img
 
 
-# --- Adaptive threshold constants ---
-DARK_PERCENTILE: float = 0.15
-"""Percentile used by the fallback heuristic to distinguish full-range
-from limited-range encodings. If the bottom 15% of frames average
-below 10.0, the data is assumed full-range (0-255)."""
-
-MAX_THRESHOLD: float = 25.0
-"""Upper clamp for the computed adaptive threshold. Prevents the threshold
-from exceeding 25.0 even if the detected gap is very large, avoiding
-false positives on legitimately dark-but-valid content."""
-
-STD_THRESHOLD: float = 3.0
-"""Minimum pixel-value standard deviation required to consider an image
-as containing visible content. Images below this threshold are
-featureless (true black frames). Prevents low-mean but high-variance
-dark scenes from being incorrectly flagged as black frames."""
-
-SUSPICIOUS_STD_THRESHOLD: float = 8.0
-"""Standard deviation threshold for the ``suspicious_frames`` list.
-Images with mean below the adaptive threshold but std between
-``STD_THRESHOLD`` and this value are flagged as suspicious (they may be
-very dark content rather than true black frames)."""
-
-MAX_PIXEL_BLACK_THRESHOLD: int = 20
-"""Maximum pixel intensity anywhere in the image for the secondary
-absolute-near-black check. If ``max_pixel < this`` even when std is
-above ``STD_THRESHOLD``, the frame is still flagged as black."""
-
-FULL_RANGE_FALLBACK: float = 3.5
-"""Fallback threshold used when Otsu finds no frames below its threshold
-and the data suggests a full-range (0-255) encoding. 3.5 is tight
-enough to catch only truly black/near-black frames."""
-
-LIMITED_RANGE_FALLBACK: float = 18.5
-"""Fallback threshold used when Otsu finds no frames below its threshold
-and the data suggests a limited-range (16-235) encoding. 18.5 corresponds
-to the BT.709 black level (~16) plus a small margin."""
-
 
 def _otsu_threshold(hist: np.ndarray) -> float:
     """Compute Otsu's optimal binary threshold from a 256-bin histogram.
@@ -362,6 +324,9 @@ def check_dataset_health(dataset_dir: Path,
     # Collect unreadable files during the existing loops
     unreadable: list[str] = []
 
+    # Memoize HR dimensions for reuse in Phase 5 (scale validation)
+    hr_dims_map: dict[str, tuple[int, int]] = {}
+
     reporter = reporter or ProgressReporter()
 
     # Phase 1: Analyze HR files
@@ -375,6 +340,9 @@ def check_dataset_health(dataset_dir: Path,
         h, w = img.shape[:2]
         resolutions[f"HR:{w}x{h}"] += 1
         aspect_ratios[f"HR:{round(w / h, 2)}"] += 1
+
+        # Memoize dimensions for Phase 5 scale validation
+        hr_dims_map[path.name] = (w, h)
 
         color_data = _extract_color_data(img, channels_summary)
         img_mean = float(np.mean(color_data))
@@ -474,7 +442,7 @@ def check_dataset_health(dataset_dir: Path,
         elif is_below_threshold and img_std < config.suspicious_std_threshold:
             suspicious_frames.append(rel_path)
 
-    # Phase 5: Scale validation
+    # Phase 5: Scale validation (reuse hr_dims_map from Phase 1)
     manifest_path = dataset_dir / "manifest.json"
     scale = 4
     scale_mismatches: list[str] = []
@@ -486,13 +454,6 @@ def check_dataset_health(dataset_dir: Path,
             pass
 
     if total_hr > 0 and total_lr > 0 and scale > 1:
-        hr_dims_map: dict[str, tuple[int, int]] = {}
-        for path in hr_files:
-            img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
-            if img is not None:
-                h, w = img.shape[:2]
-                hr_dims_map[path.name] = (w, h)
-
         for name, (lr_w, lr_h) in lr_dims.items():
             if name not in hr_dims_map:
                 continue

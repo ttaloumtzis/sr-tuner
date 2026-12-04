@@ -1,5 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from sr_engine.api.deps import require_auth
 from sr_engine.api.schemas import EnvInfo
 from sr_engine.device.backend import (
     get_device,
@@ -7,7 +8,7 @@ from sr_engine.device.backend import (
     supports_flash_attn,
 )
 
-router = APIRouter(prefix="/api/env", tags=["environment"])
+router = APIRouter(prefix="/api/env", tags=["environment"], dependencies=[Depends(require_auth)])
 
 
 @router.get("", response_model=EnvInfo)

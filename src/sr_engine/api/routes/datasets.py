@@ -5,13 +5,13 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
-from sr_engine.api.deps import get_configs, get_workspace
+from sr_engine.api.deps import get_configs, get_workspace, require_auth
 from sr_engine.api.schemas import DatasetBuildParams, DatasetFinalizeParams, DatasetHealthParams, DatasetInspectParams, DatasetMergeParams, DatasetPruneParams, DatasetValidateParams
 from sr_engine.data.image_files import list_images
 from sr_engine.utils.config import DefaultConfigs
 from sr_engine.workspace import Workspace
 
-router = APIRouter(prefix="/api/datasets", tags=["datasets"])
+router = APIRouter(prefix="/api/datasets", tags=["datasets"], dependencies=[Depends(require_auth)])
 
 
 @router.post("/inspect")

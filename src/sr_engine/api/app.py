@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import structlog
 from contextlib import asynccontextmanager
 
@@ -22,12 +23,26 @@ tasks = BackgroundTaskManager()
 
 
 # Allowed origins for CORS — Tauri app + Vite dev server
-_ALLOWED_ORIGINS = [
+# Can be extended via SR_CORS_ORIGINS env var (comma-separated, '*' allowed)
+_DEFAULT_ALLOWED_ORIGINS = [
     "http://localhost:1420",       # Vite dev server (tauri.conf.json devUrl)
     "tauri://localhost",           # Tauri v2, Linux/macOS
     "http://tauri.localhost",      # Tauri v2, Windows
     "https://tauri.localhost",     # Tauri v2, Windows (secure variant)
 ]
+
+
+def _get_allowed_origins() -> list[str]:
+    """Get CORS allowed origins from env var, falling back to defaults."""
+    env_origins = os.getenv("SR_CORS_ORIGINS", "").strip()
+    if not env_origins:
+        return _DEFAULT_ALLOWED_ORIGINS
+    # Split by comma, strip whitespace, filter empty
+    extra = [o.strip() for o in env_origins.split(",") if o.strip()]
+    # Allow '*' to permit all origins (dev/lan use)
+    if "*" in extra:
+        return ["*"]
+    return _DEFAULT_ALLOWED_ORIGINS + extra
 
 
 @asynccontextmanager
@@ -42,6 +57,8 @@ async def lifespan(app: FastAPI):
         # Drop all event queues on shutdown to prevent memory leaks.
         for job_id in list(events._queues.keys()):
             events._drop(job_id)
+        # Stop background task cleanup thread
+        tasks.stop_cleanup_thread()
         log.info("API server shutting down")
 
 
@@ -55,7 +72,7 @@ app.add_middleware(RequestLogMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_ALLOWED_ORIGINS,
+    allow_origins=_get_allowed_origins(),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
