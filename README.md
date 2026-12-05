@@ -67,10 +67,37 @@ See [Requirements](#requirements) for GPU drivers, distro-specific packages, and
 
 | Step | Linux (Debian/Ubuntu) | macOS | Windows (PowerShell) |
 |------|----------------------|-------|---------------------|
-| **1. System deps** | ```bash<br>sudo apt install python3.12 python3.12-venv build-essential libwebkit2gtk-4.1-dev librsvg2-dev patchelf libssl-dev fuse libayatana-appindicator3-dev ffmpeg<br>``` | ```bash<br>brew install python@3.12 uv node rustup ffmpeg<br>rustup default stable<br>``` | ```powershell<br>winget install Python.Python.3.12<br>irm https://astral.sh/uv/install.ps1 | iex<br>winget install nvm-windows<br>nvm install 18 && nvm use 18<br>winget install Rustlang.Rustup<br># VS Build Tools: "Desktop development with C++"<br># ffmpeg on PATH<br>``` |
-| **2. Install** | ```bash<br>./install.sh<br>``` | ```bash<br>./install.sh<br>``` | ```powershell<br>.\install.ps1<br>``` |
-| **3. Verify** | ```bash<br>srengine --help<br>``` | ```bash<br>srengine --help<br>``` | ```powershell<br>srengine --help<br>``` |
-| **4. Quick test** | ```bash<br>srengine dataset build --input video.mp4 --out ./datasets/test<br>``` | same | same |
+| **1. System deps** | ```bash
+sudo apt install python3.12 python3.12-venv build-essential libwebkit2gtk-4.1-dev librsvg2-dev patchelf libssl-dev fuse libayatana-appindicator3-dev ffmpeg
+``` | ```bash
+brew install python@3.12 uv node rustup ffmpeg
+rustup default stable
+``` | ```powershell
+winget install Python.Python.3.12
+irm https://astral.sh/uv/install.ps1 | iex
+winget install nvm-windows
+nvm install 18 && nvm use 18
+winget install Rustlang.Rustup
+# VS Build Tools: "Desktop development with C++"
+# ffmpeg on PATH
+``` |
+| **2. Install** | ```bash
+./install.sh
+``` | ```bash
+./install.sh
+``` | ```powershell
+.\install.ps1
+``` |
+| **3. Verify** | ```bash
+srengine --help
+``` | ```bash
+srengine --help
+``` | ```powershell
+srengine --help
+``` |
+| **4. Quick test** | ```bash
+srengine dataset build --input video.mp4 --out ./datasets/test
+``` | same | same |
 
 > **Prefer one command?** Run `./install.sh` (Linux/macOS) or `.\install.ps1` (Windows) — it handles everything above automatically.
 

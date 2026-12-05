@@ -1,5 +1,6 @@
 """Tests for data/degrade.py — batch degradation pipeline."""
 
+import pytest
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -73,18 +74,13 @@ class TestBatchDegrade:
         with patch.object(
             concurrent.futures.ProcessPoolExecutor, "map", _mock_map,
         ):
-            result = batch_degrade(
-                hr_paths=hr_paths,
-                lr_dir=lr_dir,
-                scale=4,
-                config={},
-            )
-
-        # Should have partial results (first 2 frames)
-        assert len(result) == 2
-        for hr, lr in result:
-            assert hr.exists()
-            assert lr.exists()
+            with pytest.raises(RuntimeError, match="Degradation worker crashed"):
+                batch_degrade(
+                    hr_paths=hr_paths,
+                    lr_dir=lr_dir,
+                    scale=4,
+                    config={},
+                )
 
 
 class TestDegradeImageEnabled:

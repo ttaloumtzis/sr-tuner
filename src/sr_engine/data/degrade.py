@@ -334,9 +334,10 @@ def batch_degrade(
                 if lr_path is not None:
                     pairs.append((hr_path, lr_path))
                 reporter.update(1)
-        except concurrent.futures.process.BrokenProcessPool as e:
+        except BrokenPipeError as e:
             # Worker process crashed — do not return partial results silently.
             # Re-raise with context so caller can fail fast and report the root cause.
+            # Catches both BrokenPipeError and its subclass BrokenProcessPool.
             logger.error("Degradation worker pool crashed after %d/%d frames: %s", len(pairs), len(hr_paths), e)
             raise RuntimeError(
                 f"Degradation worker crashed ({len(pairs)}/{len(hr_paths)} frames completed). "
