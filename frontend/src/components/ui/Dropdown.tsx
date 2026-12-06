@@ -14,6 +14,7 @@ interface DropdownProps {
   placeholder?: string;
   mono?: boolean;
   style?: CSSProperties;
+  zIndex?: number;
 }
 
 function resolveOption(opt: string | DropdownOption): DropdownOption {
@@ -28,6 +29,7 @@ export function Dropdown({
   placeholder = "Select…",
   mono,
   style,
+  zIndex = 2000,
 }: DropdownProps) {
   const [internalValue, setInternalValue] = useState(
     controlledValue ?? defaultValue ?? ""
@@ -69,7 +71,7 @@ export function Dropdown({
       top: rect.bottom + 2,
       left: rect.left,
       width: rect.width,
-      zIndex: 2000,
+      zIndex,
     });
     setOpen((o) => !o);
   };

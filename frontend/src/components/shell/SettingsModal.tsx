@@ -894,6 +894,7 @@ export function SettingsModal({ open, onClose }: Props) {
                   options={["Last project", "Project selector", "New project wizard"]}
                   placeholder="Select…"
                   style={{ minWidth: 180 }}
+                  zIndex={6000}
                 />
               </label>
 
@@ -910,6 +911,7 @@ export function SettingsModal({ open, onClose }: Props) {
                   options={["English", "Spanish", "French", "German", "Japanese", "Chinese (Simplified)"]}
                   placeholder="Select…"
                   style={{ minWidth: 180 }}
+                  zIndex={6000}
                 />
               </label>
             </div>
@@ -937,6 +939,7 @@ export function SettingsModal({ open, onClose }: Props) {
                   options={["Virtual environment (venv)", "Sidecar container"]}
                   placeholder="Select…"
                   style={{ minWidth: 180 }}
+                  zIndex={6000}
                 />
               </label>
 
@@ -953,6 +956,7 @@ export function SettingsModal({ open, onClose }: Props) {
                   options={["Auto-detect", "CUDA (NVIDIA)", "Metal (Apple Silicon)", "CPU only"]}
                   placeholder="Select…"
                   style={{ minWidth: 180 }}
+                  zIndex={6000}
                 />
               </label>
 
@@ -969,6 +973,7 @@ export function SettingsModal({ open, onClose }: Props) {
                   options={["Error only", "Warning", "Info (default)", "Debug", "Trace"]}
                   placeholder="Select…"
                   style={{ minWidth: 180 }}
+                  zIndex={6000}
                 />
               </label>
 
