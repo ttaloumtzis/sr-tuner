@@ -22,3 +22,12 @@ export { TextInput } from "./TextInput";
 export { Toggle } from "./Toggle";
 export { Tooltip } from "./Tooltip";
 export * from "./icons";
+
+// New design system components
+export { Input } from "./Input";
+export { Textarea } from "./Textarea";
+export { Badge } from "./Badge";
+export { StatusIndicator } from "./StatusIndicator";
+export { ProgressBar } from "./ProgressBar";
+export { Card, CardHeader } from "./Card";
+export { Section } from "./Section";

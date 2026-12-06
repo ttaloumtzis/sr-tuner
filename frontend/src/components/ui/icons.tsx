@@ -118,3 +118,78 @@ export function IconRewind({ size = 11, color = "currentColor", style, strokeWid
     </svg>
   );
 }
+
+// New icons for VerticalNav
+export function IconActivity({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M22 12h-4l-3 9L9 3l-3 9H2" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconBarChart({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M3 3v18h18" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+      <path d="m19 9-5 5-4-4-3 3" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconHistory({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M17 1H7a2 2 0 0 0-2 2v20" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7 1h10a2 2 0 0 1 2 2v17" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M9 10v10" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+      <path d="M15 15v5" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconPlay({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M5 3l14 9-14 9Z" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconFolder({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconFile({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points="14 2 14 8 20 8" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Export all icons as a namespace for easy importing
+export const Icons = {
+  IconCheck,
+  IconChevron,
+  IconInfo,
+  IconAlert,
+  IconCpu,
+  IconDatabase,
+  IconSliders,
+  IconSettings,
+  IconRocket,
+  IconLayers,
+  IconRewind,
+  IconActivity,
+  IconBarChart,
+  IconHistory,
+  IconPlay,
+  IconFolder,
+  IconFile,
+};

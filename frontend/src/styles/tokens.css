@@ -1,50 +1,166 @@
-/* SR Tuner design tokens — sourced from design_handoff_sr_tuner_v2/sr-tuner-screens-v2.jsx */
+/* SR Tuner Design Tokens — Dark-first, OLED-optimized, Developer-first
+   Source: design-system/SR_Tuner/MASTER.md */
 
 :root {
-  /* ── Surface backgrounds ── */
-  --bg0: #0d0f11;
-  --bg1: #141719;
-  --bg2: #1c1f23;
-  --bg3: #23272c;
+  /* ── Core Surfaces (OLED-optimized) ── */
+  --bg0: #000000;        /* Deep black — app background */
+  --bg1: #0a0a0a;        /* Panels, sidebar, titlebar */
+  --bg2: #111111;        /* Elevated cards, modals */
+  --bg3: #1a1a1a;        /* Inputs, hover states, dropdown menus */
 
   /* ── Borders ── */
-  --border:  #2c3038;
-  --border2: #363b44;
+  --border:  #2a2a2a;    /* Default borders */
+  --border2: #3a3a3a;    /* Focus rings, active borders */
 
-  /* ── Brand / semantic colors ── */
-  --green:     #4dba7f;
-  --green-dim: #1a3d2a;
-  --blue:      #5aabf0;
-  --blue-dim:  #1a3650;
-  --amber:     #f5a623;
-  --amber-dim: #3d2e0a;
-  --red:       #e05c5c;
-  --purple:    #b07af0;
-  --cyan:      #3dd5c8;
-  --pink:      #d96ba5;
-  --teal:      #2fa89a;
-  --orange:    #e8a846;
+  /* ── Brand / Semantic ── */
+  --primary:     #22c55e;  /* Run green — primary actions, success */
+  --primary-dim: #166534;  /* Primary 15% opacity for backgrounds */
+  --accent:      #3b82f6;  /* Blue — focus, links, secondary actions */
+  --accent-dim:  #1e3a5f;  /* Blue 15% opacity */
+  --warning:     #f59e0b;  /* Amber — warnings, pending states */
+  --warning-dim: #422006;  /* Amber 15% opacity */
+  --error:       #ef4444;  /* Red — errors, destructive actions */
+  --error-dim:   #450a0a;  /* Red 15% opacity */
+
+  /* Legacy aliases (for gradual migration) */
+  --green:      var(--primary);
+  --green-dim:  var(--primary-dim);
+  --blue:       var(--accent);
+  --blue-dim:   var(--accent-dim);
+  --amber:      var(--warning);
+  --amber-dim:  var(--warning-dim);
+  --red:        var(--error);
+  --purple:     #a855f7;
+  --cyan:       #06b6d4;
+  --pink:       #ec4899;
+  --teal:       #14b8a6;
+  --orange:     #f97316;
 
   /* ── Text ── */
-  --text:  #dde3ea;
-  --muted: #6b7583;
-  --dim:   #3d444f;
+  --text:       #f8fafc;  /* Primary text */
+  --muted:      #94a3b8;  /* Secondary text, labels */
+  --dim:        #64748b;  /* Tertiary text, placeholders, disabled */
 
   /* ── Typography ── */
-  --font-sans: 'DM Sans', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
 
   /* ── Radius ── */
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
+  --radius-sm:  4px;   /* Buttons, inputs, badges */
+  --radius-md:  6px;   /* Cards, panels, dropdowns */
+  --radius-lg:  8px;   /* Modals, drawers, popovers */
+  --radius-xl:  12px;  /* Large modals, floating panels */
+  --radius-full: 9999px; /* Pills, avatars, progress */
 
-  /* ── Transitions ── */
-  --transition-fast:   background 0.12s ease, color 0.12s ease;
-  --transition-normal: background 0.2s ease, border-color 0.2s ease;
+  /* ── Spacing (4px base) ── */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-8: 48px;
+  --space-10: 64px;
+  --space-12: 96px;
 
-  /* ── Fixed heights (from design spec) ── */
-  --titlebar-h:   34px;
-  --tabbar-h:     36px;
-  --statusbar-h:  28px;
+  /* ── Motion ── */
+  --motion-instant: 0ms;        /* State changes: focus, active */
+  --motion-fast:    120ms;      /* Hover, press, simple transitions */
+  --motion-normal:  200ms;      /* Panel collapse, tab switch, toast */
+  --motion-slow:    300ms;      /* Modals, drawers, complex transitions */
+  --motion-stagger: 40ms;       /* List item stagger */
+
+  /* ── Easing ── */
+  --ease-out:       cubic-bezier(0.25, 0.46, 0.45, 0.94);  /* Standard enter */
+  --ease-in:        cubic-bezier(0.55, 0.06, 0.68, 0.19);  /* Standard exit */
+  --ease-out-back:  cubic-bezier(0.34, 1.56, 0.64, 1);     /* Playful enter */
+  --ease-linear:    linear;                                /* Progress, streaming */
+
+  /* ── Elevation / Shadows ── */
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-sm: 0 2px 4px rgba(0,0,0,0.4);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.45);
+  --shadow-lg: 0 8px 28px rgba(0,0,0,0.5);
+  --shadow-xl: 0 16px 48px rgba(0,0,0,0.55);
+
+  /* ── Z-Index Scale ── */
+  --z-base:         0;
+  --z-dropdown:     100;
+  --z-tooltip:      200;
+  --z-popover:      300;
+  --z-drawer:       400;
+  --z-modal:        500;
+  --z-toast:        600;
+  --z-toast-container: 700;
+
+  /* ── Layout Heights ── */
+  --titlebar-h:  34px;
+  --tabbar-h:    36px;
+  --statusbar-h: 28px;
+
+  /* ── Focus ── */
+  --focus:       var(--primary);
+  --focus-ring:  0 0 0 2px var(--focus);
+
+  /* ── Chart Colors ── */
+  --chart-1: #22c55e;  /* green */
+  --chart-2: #3b82f6;  /* blue */
+  --chart-3: #f59e0b;  /* amber */
+  --chart-4: #ef4444;  /* red */
+  --chart-5: #a855f7;  /* purple */
+  --chart-6: #06b6d4;  /* cyan */
+
+  /* ── Breakpoints (for window resizing) ── */
+  --bp-sm: 640px;
+  --bp-md: 1024px;
+  --bp-lg: 1440px;
+  --bp-xl: 1920px;
+}
+
+/* ── Global Accessibility: focus-visible & reduced motion ── */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Ensure buttons/links have visible focus */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Skip link for keyboard navigation */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: var(--space-4);
+  background: var(--primary);
+  color: var(--bg0);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  z-index: var(--z-toast-container);
+  transition: top var(--motion-fast) var(--ease-out);
+}
+.skip-link:focus {
+  top: var(--space-4);
 }

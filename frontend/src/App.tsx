@@ -2,13 +2,11 @@ import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ToastProvider } from "./components/shell/ToastProvider";
 
-import { TabBar } from "./components/shell/TabBar";
 import { StatusBar } from "./components/shell/StatusBar";
-import { ErrorRouter } from "./components/shell/ErrorRouter";
 import { ConnectionErrorDialog } from "./components/shell/ConnectionErrorDialog";
 import { SettingsModal } from "./components/shell/SettingsModal";
 import { useProjectStore } from "./store/projectStore";
-import { useUiStore } from "./store/uiStore";
+import { useUiStore, type TabId } from "./store/uiStore";
 import { useThemeStore, applyTheme } from "./store/themeStore";
 import { useSSEConnection } from "./hooks/useSSEConnection";
 import { useTrainingSSE } from "./hooks/useTrainingSSE";
@@ -22,6 +20,9 @@ import { ScreenTrainingSetup } from "./screens/training/ScreenTrainingSetup";
 import { ScreenMetrics } from "./screens/metrics/ScreenMetrics";
 import { ScreenCheckpoints } from "./screens/checkpoints/ScreenCheckpoints";
 import { ScreenInference } from "./screens/inference/ScreenInference";
+import { AppShell } from "./components/layout";
+import { SettingsButton } from "./components/shell/SettingsButton";
+import { VerticalNav } from "./components/shell/VerticalNav";
 
 function TabContent() {
   const activeTab = useUiStore((s) => s.activeTab);
@@ -43,16 +44,66 @@ function TabContent() {
   );
 }
 
+function TitleBar() {
+  const project = useProjectStore((s) => s.project);
+  const setSettingsOpen = useThemeStore((s) => s.setSettingsOpen);
+
+  return (
+    <header className="titlebar" role="banner">
+      <div className="traffic-light">
+        <button aria-label="Close window" />
+        <button aria-label="Minimize window" />
+        <button aria-label="Maximize window" />
+      </div>
+      <div className="titlebar-spacer" />
+      <div className="titlebar-center">
+        {project ? (
+          <>
+            <span className="titlebar-brand">SR TUNER</span>
+            <span className="titlebar-title">{project.name}</span>
+          </>
+        ) : (
+          <span className="titlebar-brand">SR TUNER</span>
+        )}
+      </div>
+      <div className="titlebar-spacer" />
+      <SettingsButton onClick={() => setSettingsOpen(true)} />
+    </header>
+  );
+}
+
+function Sidebar() {
+  const activeTab = useUiStore((s) => s.activeTab);
+  const setActiveTab = useUiStore((s) => s.setActiveTab);
+
+  return (
+    <VerticalNav
+      activeItem={activeTab}
+      onItemClick={(id) => setActiveTab(id as TabId)}
+      items={[
+        { id: "dataset", label: "Dataset", icon: "IconDatabase" },
+        { id: "model", label: "Model", icon: "IconCpu" },
+        { id: "training", label: "Training", icon: "IconActivity" },
+        { id: "metrics", label: "Metrics", icon: "IconBarChart" },
+        { id: "checkpoints", label: "Runs", icon: "IconHistory" },
+        { id: "inference", label: "Inference", icon: "IconPlay" },
+      ]}
+    />
+  );
+}
+
 function ProjectLayout() {
   useTrainingSSE();
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", overflow: "hidden" }}>
-      <TabBar />
+    <AppShell
+      header={<TitleBar />}
+      sidebar={<Sidebar />}
+      inspector={null} // TODO: Add inspector panel
+      statusbar={<StatusBar />}
+    >
       <TabContent />
-      <StatusBar />
-      <ErrorRouter />
-    </div>
+    </AppShell>
   );
 }
 
@@ -75,7 +126,7 @@ function WorkspaceErrorView({ name, error, onRetry }: { name: string; error: str
       <div style={{ color: "var(--muted)", fontSize: 10, maxWidth: 400, textAlign: "center", wordBreak: "break-word" }}>
         {error}
       </div>
-      <button onClick={onRetry} style={{ background: "var(--bg2)", border: "1px solid var(--border)", borderRadius: 4, color: "var(--text)", cursor: "pointer", fontSize: 11, padding: "4px 12px", fontFamily: "var(--font-mono)" }}>
+      <button onClick={onRetry} className="btn btn-secondary btn-sm">
         Retry
       </button>
     </div>

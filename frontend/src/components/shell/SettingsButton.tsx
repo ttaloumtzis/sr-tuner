@@ -4,9 +4,10 @@ import { IconSettings } from "../ui";
 
 interface SettingsButtonProps {
   size?: "sm" | "lg";
+  onClick?: () => void;
 }
 
-export function SettingsButton({ size = "sm" }: SettingsButtonProps) {
+export function SettingsButton({ size = "sm", onClick }: SettingsButtonProps) {
   const [hovered, setHovered] = useState(false);
   const setSettingsOpen = useThemeStore((s) => s.setSettingsOpen);
 
@@ -24,7 +25,7 @@ export function SettingsButton({ size = "sm" }: SettingsButtonProps) {
 
   return (
     <button
-      onClick={() => setSettingsOpen(true)}
+      onClick={onClick ?? (() => setSettingsOpen(true))}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={styles}
