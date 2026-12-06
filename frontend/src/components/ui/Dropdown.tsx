@@ -1,9 +1,27 @@
-import { useState, useEffect, useRef, CSSProperties } from "react";
+import { useState, useEffect, useRef, useCallback, CSSProperties } from "react";
 import ReactDOM from "react-dom";
 
 export interface DropdownOption {
   value: string;
   label: string;
+}
+
+// Global registry to track open dropdowns
+let openDropdownId: number | null = null;
+let dropdownCounter = 0;
+
+function registerOpen(id: number) {
+  if (openDropdownId !== null && openDropdownId !== id) {
+    // Force close the previously open dropdown by dispatching a custom event
+    window.dispatchEvent(new CustomEvent("dropdown:close", { detail: { id: openDropdownId } }));
+  }
+  openDropdownId = id;
+}
+
+function unregisterOpen(id: number) {
+  if (openDropdownId === id) {
+    openDropdownId = null;
+  }
 }
 
 interface DropdownProps {
@@ -31,6 +49,7 @@ export function Dropdown({
   style,
   zIndex = 2000,
 }: DropdownProps) {
+  const instanceId = useRef(++dropdownCounter).current;
   const [internalValue, setInternalValue] = useState(
     controlledValue ?? defaultValue ?? ""
   );
@@ -41,6 +60,19 @@ export function Dropdown({
   const value = controlledValue !== undefined ? controlledValue : internalValue;
   const resolved = options.map(resolveOption);
   const selected = resolved.find((o) => o.value === value);
+
+  // Listen for global close events
+  useEffect(() => {
+    const handleGlobalClose = (e: CustomEvent) => {
+      if (e.detail.id !== instanceId) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("dropdown:close", handleGlobalClose as EventListener);
+    return () => {
+      window.removeEventListener("dropdown:close", handleGlobalClose as EventListener);
+    };
+  }, [instanceId]);
 
   useEffect(() => {
     if (controlledValue !== undefined) setInternalValue(controlledValue);
@@ -63,7 +95,7 @@ export function Dropdown({
     };
   }, []);
 
-  const handleOpen = () => {
+  const handleOpen = useCallback(() => {
     if (!triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
     setMenuStyle({
@@ -73,12 +105,19 @@ export function Dropdown({
       width: rect.width,
       zIndex,
     });
-    setOpen((o) => !o);
-  };
+    const newOpen = !open;
+    setOpen(newOpen);
+    if (newOpen) {
+      registerOpen(instanceId);
+    } else {
+      unregisterOpen(instanceId);
+    }
+  }, [open, zIndex, instanceId]);
 
   const select = (v: string) => {
     setInternalValue(v);
     setOpen(false);
+    unregisterOpen(instanceId);
     onChange?.(v);
   };
 
