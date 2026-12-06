@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { Field } from "../../components/ui/Field";
 import { Dropdown, type DropdownOption } from "../../components/ui/Dropdown";
 import { Tag } from "../../components/ui/Tag";
@@ -12,6 +12,7 @@ import { useRunConfigStore } from "../../store/runConfigStore";
 export interface InstanceOption {
   value: string;
   label: string;
+  architecture?: string | null;
 }
 
 export interface DatasetOption {
@@ -28,10 +29,36 @@ interface ModelDataSectionProps {
   datasets: DatasetOption[];
   datasetsError: string | null;
   onRefresh: () => void;
+  gpuVramGb?: number | null;
+  selectedInstanceMeta?: InstanceOption;
+  selectedDatasetMeta?: DatasetOption;
+  scaleMismatch: boolean;
 }
 
-export function ModelDataSection({ instances, instancesError, datasets, datasetsError, onRefresh }: ModelDataSectionProps) {
+export function ModelDataSection({
+  instances,
+  instancesError,
+  datasets,
+  datasetsError,
+  onRefresh,
+  gpuVramGb,
+  selectedInstanceMeta,
+  selectedDatasetMeta,
+  scaleMismatch,
+}: ModelDataSectionProps) {
   const s = useRunConfigStore();
+
+  const instanceVramEstimate = useMemo(() => {
+    if (!selectedInstanceMeta?.architecture || !gpuVramGb) return null;
+    // Rough VRAM estimate per architecture
+    const arch = selectedInstanceMeta.architecture.toLowerCase();
+    if (arch.includes("rrdb")) return 2.1;
+    if (arch.includes("swinir")) return 4.8;
+    if (arch.includes("edsr")) return 3.2;
+    return null;
+  }, [selectedInstanceMeta, gpuVramGb]);
+
+  const instanceExceedsVram = instanceVramEstimate && gpuVramGb && instanceVramEstimate > gpuVramGb;
 
   const handleInstanceSelect = useCallback((name: string) => {
     s.setSelectedInstance(name || null);
@@ -67,16 +94,13 @@ export function ModelDataSection({ instances, instancesError, datasets, datasets
       .map((d) => ({ value: d.value, label: d.label })),
   ];
 
-  const selectedDatasetMeta = datasets.find((d) => d.value === s.selectedDataset);
-  const scaleMismatch = !!(s.instanceScale && selectedDatasetMeta && selectedDatasetMeta.scale !== s.instanceScale);
-
   return (
     <div className="ts-col-10">
       <div className="ts-group">
         <GroupLabel>
           <span className="ts-label-row">
             Model
-            <button onClick={onRefresh} className="ts-ghost-btn">
+            <button onClick={onRefresh} className="ts-ghost-btn" style={{ display: "flex", alignItems: "center", gap: 4 }}>
               Refresh
             </button>
           </span>
@@ -99,21 +123,31 @@ export function ModelDataSection({ instances, instancesError, datasets, datasets
             <Field label="Instance">
               <Dropdown
                 value={s.selectedInstance ?? ""}
-                options={[{ value: "", label: "— Select Instance —" }, ...instances]}
+                options={[{ value: "", label: "— Select Instance —" }, ...instances.map(i => ({ value: i.value, label: i.label }))]}
                 onChange={handleInstanceSelect}
               />
             </Field>
             {s.instanceArchitecture && (
-              <div className="ts-row-wrap">
+              <div className="ts-row-wrap" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)", marginTop: "var(--space-1)" }}>
                 <Tag color="blue">{s.instanceArchitecture}</Tag>
                 <Tag color="purple">{s.instanceScale ?? "?"}×</Tag>
                 <Tag color="cyan">{s.instanceVersions.length} version{s.instanceVersions.length === 1 ? "" : "s"}</Tag>
+                {instanceVramEstimate && (
+                  <Tag color={instanceExceedsVram ? "red" : "green"}>
+                    {instanceExceedsVram ? "⚠ " : ""}~{instanceVramEstimate.toFixed(1)} GB VRAM
+                  </Tag>
+                )}
               </div>
+            )}
+            {instanceExceedsVram && (
+              <InlineAlert tone="amber">
+                Estimated VRAM ({instanceVramEstimate.toFixed(1)} GB) exceeds GPU capacity ({gpuVramGb?.toFixed(0)} GB)
+              </InlineAlert>
             )}
             {s.instanceVersions.length > 0 && (
               <div
                 className="ts-info-box"
-                style={{ borderLeft: `3px solid ${s.resumeFrom ? "var(--green)" : "var(--border2)"}` }}
+                style={{ borderLeft: `3px solid ${s.resumeFrom ? "var(--green)" : "var(--border2)"}`, marginTop: "var(--space-2)" }}
               >
                 <IconRewind size={12} color={s.resumeFrom ? "var(--green)" : "var(--muted)"} />
                 <span className="ts-muted-label">Resume from</span>
@@ -130,7 +164,7 @@ export function ModelDataSection({ instances, instancesError, datasets, datasets
               </div>
             )}
             {s.instanceVersions.length === 0 && s.selectedInstance && (
-              <div className="ts-note-sm">
+              <div className="ts-note-sm" style={{ marginTop: "var(--space-2)" }}>
                 No prior training — fresh start
               </div>
             )}

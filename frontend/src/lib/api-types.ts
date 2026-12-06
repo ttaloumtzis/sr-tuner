@@ -50,12 +50,13 @@ export interface HealthReport {
   unreadable: string[];
 }
 
-export type LossType = "l1" | "l2" | "vgg" | "edge" | "style" | "fft" | "ssim" | "lpips";
+export type LossType = "l1" | "l2" | "vgg" | "edge" | "style" | "fft" | "ssim" | "lpips" | "gan";
 
 export interface LossEntry {
   type: LossType;
   weight: number;
   layers?: string[];
+  ganStartEpoch?: number;
 }
 
 export type TrainLossConfig = Record<string, LossEntry>;
@@ -63,6 +64,7 @@ export type TrainLossConfig = Record<string, LossEntry>;
 const DEFAULT_LOSSES: TrainLossConfig = {
   pixel: { type: "l1", weight: 1.0 },
   perceptual: { type: "vgg", weight: 0.1, layers: ["relu5_4"] },
+  adversarial: { type: "gan", weight: 0.05, ganStartEpoch: 50 },
 };
 
 export function getDefaultLosses(): TrainLossConfig {
@@ -78,6 +80,7 @@ export const LOSS_TYPE_OPTIONS: { value: LossType; label: string; needsLayers: b
   { value: "fft", label: "Frequency (FFT)", needsLayers: false },
   { value: "ssim", label: "SSIM", needsLayers: false },
   { value: "lpips", label: "LPIPS", needsLayers: false },
+  { value: "gan", label: "Adversarial (GAN)", needsLayers: false },
 ];
 
 export interface TrainParams {

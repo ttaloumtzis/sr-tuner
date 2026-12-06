@@ -1,40 +1,87 @@
-import { useState, useCallback, useEffect, useRef } from "react";
-import "./ScreenTrainingSetup.css";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { Panel } from "../../components/ui/Panel";
-import { IconSliders, IconCpu, IconDatabase } from "../../components/ui/icons";
+import { CollapsibleSection } from "../../components/ui/CollapsibleSection";
+import { IconCpu, IconDatabase, IconSliders, IconSettings } from "../../components/ui/icons";
 import { useRunConfigStore } from "../../store/runConfigStore";
 import { useUiStore } from "../../store/uiStore";
+import { useTrainingStore } from "../../store/trainingStore";
 import { ModelDataSection, type InstanceOption, type DatasetOption } from "./ModelDataSection";
 import { HyperparamsSection } from "./HyperparamsSection";
 import { LossSection } from "./LossSection";
+import { ScheduleSection } from "./ScheduleSection";
 import { AdvancedSection } from "./AdvancedSection";
-import { TrainingSidebar } from "./TrainingSidebar";
+import { RunSummaryCard } from "./RunSummaryCard";
+import { GPUMonitorCard } from "./GPUMonitorCard";
+import { ResumeCard } from "./ResumeCard";
+import { StartTrainingButton } from "./StartTrainingButton";
+import { useVRAMEstimate } from "../../hooks/useVRAMEstimate";
+import { useTimeEstimate } from "../../hooks/useTimeEstimate";
+import { useConfigValidation } from "../../hooks/useConfigValidation";
 
 export function ScreenTrainingSetup() {
   const workspaceReady = useUiStore((s) => s.workspaceReady);
+  const gpuTotalVramGb = useUiStore((s) => s.gpuTotalVramGb);
 
   const [instances, setInstances] = useState<InstanceOption[]>([]);
   const [datasets, setDatasets] = useState<DatasetOption[]>([]);
-  const [customConfigPath, setCustomConfigPath] = useState("");
-  const [gpuTotalVramGb, setGpuTotalVramGb] = useState<number | null>(null);
   const [instancesError, setInstancesError] = useState<string | null>(null);
   const [datasetsError, setDatasetsError] = useState<string | null>(null);
   const [fetchKey, setFetchKey] = useState(0);
 
+  const s = useRunConfigStore();
+  const trainingStatus = useTrainingStore((st) => st.status);
+
+  // Derived values
+  const instCfg = s.instanceConfig as Record<string, unknown> | undefined;
+  const vramEstimateGb = useVRAMEstimate(
+    s.instanceArchitecture ?? "",
+    s.batchSize,
+    s.patchSize,
+    s.fp16 ? "fp16" : "fp32",
+    s.instanceScale ?? 4,
+    instCfg,
+    s.gradientCheckpointing === "auto" ? s.instanceArchitecture === "swinir" : s.gradientCheckpointing === "true"
+  );
+  const timeEstimateHours = useTimeEstimate(
+    s.schedule.totalEpochs,
+    s.selectedDatasetPairs ?? 0,
+    s.batchSize,
+    gpuTotalVramGb ?? 0
+  );
+  const { errors, warnings } = useConfigValidation(
+    {
+      instance: s.selectedInstance,
+      dataset: s.selectedDataset,
+      architecture: s.instanceArchitecture,
+      scale: s.instanceScale,
+      batchSize: s.batchSize,
+      patchSize: s.patchSize,
+      fp16: s.fp16,
+      learningRate: s.learningRate,
+      totalEpochs: s.schedule.totalEpochs,
+      lossConfig: s.lossConfig,
+      validationEnabled: s.validationEnabled,
+    },
+    gpuTotalVramGb,
+    vramEstimateGb
+  );
+
   const refreshLists = useCallback(() => setFetchKey((k) => k + 1), []);
 
+  // Fetch GPU VRAM on mount
   useEffect(() => {
     (async () => {
       try {
         const { getEnv } = await import("../../lib/api");
         const env = await getEnv();
         if (env.vram_total_mb) {
-          setGpuTotalVramGb(env.vram_total_mb / 1024);
+          useUiStore.getState().setGpuTotalVramGb(env.vram_total_mb / 1024);
         }
       } catch { console.warn("getEnv failed in training setup"); }
     })();
   }, []);
 
+  // Fetch instances
   useEffect(() => {
     (async () => {
       try {
@@ -43,6 +90,7 @@ export function ScreenTrainingSetup() {
         setInstances(list.map((i: { name: string; architecture: string | null }) => ({
           value: i.name,
           label: `${i.name}${i.architecture ? ` (${i.architecture})` : ""}`,
+          architecture: i.architecture,
         })));
         setInstancesError(null);
         const storedInstance = useRunConfigStore.getState().selectedInstance;
@@ -57,6 +105,7 @@ export function ScreenTrainingSetup() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceReady, fetchKey]);
 
+  // Fetch datasets
   useEffect(() => {
     (async () => {
       try {
@@ -138,10 +187,17 @@ export function ScreenTrainingSetup() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selInst]);
 
+  const selectedInstanceMeta = instances.find((i) => i.value === s.selectedInstance);
+  const selectedDatasetMeta = datasets.find((d) => d.value === s.selectedDataset);
+  const scaleMismatch = !!(s.instanceScale && selectedDatasetMeta && selectedDatasetMeta.scale !== s.instanceScale);
+
+  const canStart = !!s.selectedInstance && !!s.selectedDataset;
+
   return (
-    <div className="ts-layout">
-      <div className="ts-main">
-        {/* Model & Data — unified panel: instance, dataset and run basics */}
+    <div className="training-layout">
+      {/* MAIN CONTENT */}
+      <div className="training-main">
+        {/* Model & Data — always open, not collapsible */}
         <Panel title="Model & Data" icon={<><IconCpu size={13} /><IconDatabase size={13} /></>}>
           <ModelDataSection
             instances={instances}
@@ -149,21 +205,137 @@ export function ScreenTrainingSetup() {
             datasets={datasets}
             datasetsError={datasetsError}
             onRefresh={refreshLists}
+            gpuVramGb={gpuTotalVramGb}
+            selectedInstanceMeta={selectedInstanceMeta}
+            selectedDatasetMeta={selectedDatasetMeta}
+            scaleMismatch={scaleMismatch}
           />
         </Panel>
 
         {/* Hyperparameters */}
         <Panel title="Hyperparameters" icon={<IconSliders size={13} />}>
-          <HyperparamsSection />
-          <LossSection />
+          <HyperparamsSection
+            gpuVramGb={gpuTotalVramGb}
+            vramEstimateGb={vramEstimateGb}
+          />
         </Panel>
 
-        {/* Advanced — collapsed by default to keep the common path uncluttered */}
-        <AdvancedSection customConfigPath={customConfigPath} onCustomConfigPath={setCustomConfigPath} />
+        {/* Loss Function — visual builder */}
+        <Panel title="Loss Function" icon={<IconSliders size={13} />}>
+          <LossSection
+            instanceArchitecture={s.instanceArchitecture}
+          />
+        </Panel>
+
+        {/* Schedule */}
+        <Panel title="Schedule" icon={<IconSliders size={13} />}>
+          <ScheduleSection />
+        </Panel>
+
+        {/* Advanced — collapsed by default */}
+        <CollapsibleSection
+          title="Advanced"
+          icon={<IconSettings size={13} />}
+          defaultOpen={false}
+        >
+          <AdvancedSection
+            customConfigPath={""}
+            onCustomConfigPath={() => {}}
+          />
+        </CollapsibleSection>
       </div>
 
-      {/* Sidebar */}
-      <TrainingSidebar gpuTotalVramGb={gpuTotalVramGb} customConfigPath={customConfigPath} />
+      {/* INSPECTOR (320px) */}
+      <div className="training-inspector">
+        <RunSummaryCard
+          config={{
+            epochs: s.schedule.totalEpochs,
+            batchSize: s.batchSize,
+            learningRate: s.learningRate,
+            patchSize: s.patchSize,
+            fp16: s.fp16,
+            architecture: s.instanceArchitecture,
+            datasetPairs: s.selectedDatasetPairs,
+          }}
+          gpuVramGb={gpuTotalVramGb}
+          estimatedVramGb={vramEstimateGb}
+          estimatedTimeHours={timeEstimateHours}
+          warnings={warnings}
+        />
+
+        <GPUMonitorCard
+          vramTotal={gpuTotalVramGb ?? 0}
+          vramUsed={0}
+          gpuUtil={0}
+          gpuTemp={0}
+          gpuPower={0}
+        />
+
+        <ResumeCard
+          resumeFrom={s.resumeFrom}
+          checkpoints={s.instanceVersions.map(v => v.tag)}
+          onChange={(v) => s.setResumeFrom(v)}
+          precision={s.fp16 ? "fp16" : "fp32"}
+          onPrecisionChange={(v) => s.setFp16(v === "fp16")}
+          workers={s.numWorkers}
+          onWorkersChange={(v) => s.setNumWorkers(v)}
+        />
+
+        <StartTrainingButton
+          disabled={!canStart}
+          loading={trainingStatus !== "idle"}
+          warnings={warnings}
+          onClick={async () => {
+            // Launch training - handled by TrainingSidebar logic
+            const { startTraining } = await import("../../lib/api");
+            const res = await startTraining({
+              model_name: s.instanceArchitecture ?? "",
+              instance: s.selectedInstance ?? "",
+              dataset: s.selectedDataset ?? "",
+              resume: s.resumeFrom ?? undefined,
+              config: undefined,
+              device: s.device === "auto" ? undefined : s.device,
+              batch_size: s.batchSize,
+              learning_rate: s.learningRate,
+              max_epochs: s.schedule.totalEpochs,
+              patch_size: s.patchSize,
+              fp16: s.fp16 || undefined,
+              seed: s.seed,
+              weight_decay: s.weightDecay,
+              betas: s.betas,
+              num_workers: s.numWorkers,
+              save_per_epoch: s.schedule.saveEvery,
+              validation_enabled: s.validationEnabled,
+              validation_split: s.validationSplit,
+              validation_split_seed: s.validationSplitSeed,
+              validation_full_image_limit: s.validationFullImageLimit,
+              validation_dataset: s.selectedValidationDataset ?? undefined,
+              metrics_frequency: s.metricsFrequency,
+              write_metrics_file: s.writeMetricsFile,
+              benchmark_warmup: s.benchmarkWarmup,
+              losses: s.lossConfig,
+              warmup_steps: s.schedule.warmupSteps,
+              gradient_checkpointing: s.gradientCheckpointing,
+            });
+
+            useTrainingStore.getState().reset();
+            useTrainingStore.getState().setActiveRun(res.job_id);
+            useTrainingStore.getState().setActiveRunDir(res.run_id ?? null);
+            useTrainingStore.getState().setStatus("running");
+            useTrainingStore.getState().setStage("starting");
+            useTrainingStore.getState().setLaunchConfig({
+              totalEpochs: s.schedule.totalEpochs,
+              batchSize: s.batchSize,
+              learningRate: s.learningRate,
+              fp16: s.fp16,
+              patchSize: s.patchSize,
+              validationEnabled: s.validationEnabled,
+            });
+            useUiStore.getState().setActiveTab("metrics");
+          }}
+          onValidate={() => ({ errors, warnings })}
+        />
+      </div>
     </div>
   );
 }

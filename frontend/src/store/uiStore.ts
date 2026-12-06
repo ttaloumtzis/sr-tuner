@@ -19,6 +19,7 @@ interface UiState {
   comparisonRunIds: string[];
   workspaceReady: boolean;
   workspaceError: string | null;
+  gpuTotalVramGb: number | null;
 
   // Wizard state
   showWizard: boolean;
@@ -42,6 +43,7 @@ interface UiState {
   setComparisonRunIds: (ids: string[]) => void;
   setWorkspaceReady: (ready: boolean) => void;
   setWorkspaceError: (error: string | null) => void;
+  setGpuTotalVramGb: (v: number | null) => void;
   setShowWizard: (v: boolean) => void;
   setWizardStep: (v: number) => void;
   setSystemInfo: (v: SystemInfo | null) => void;
@@ -64,6 +66,7 @@ export const useUiStore = create<UiState>((set) => ({
   comparisonRunIds: [],
   workspaceReady: false,
   workspaceError: null,
+  gpuTotalVramGb: null,
 
   showWizard: false,
   wizardStep: 0,
@@ -95,6 +98,7 @@ export const useUiStore = create<UiState>((set) => ({
   setComparisonRunIds: (ids) => set({ comparisonRunIds: ids }),
   setWorkspaceReady: (ready) => set({ workspaceReady: ready }),
   setWorkspaceError: (error) => set({ workspaceError: error }),
+  setGpuTotalVramGb: (v) => set({ gpuTotalVramGb: v }),
 
   setShowWizard: (v) => set({ showWizard: v }),
   setWizardStep: (v) => set({ wizardStep: v }),

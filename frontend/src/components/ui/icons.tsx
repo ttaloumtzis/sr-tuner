@@ -50,6 +50,16 @@ export function IconAlert({ size = 12, color = "currentColor", style, strokeWidt
   );
 }
 
+export function IconAlertTriangle({ size = 12, color = "currentColor", style, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M12 3.5l9.5 16.5H2.5L12 3.5z" stroke={color} strokeWidth={strokeWidth} strokeLinejoin="round" />
+      <path d="M12 10v4.5" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+      <circle cx="12" cy="17.25" r="1" fill={color} />
+    </svg>
+  );
+}
+
 export function IconCpu({ size = 12, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
   return (
     <svg {...base(size)} style={style}>
@@ -179,6 +189,7 @@ export const Icons = {
   IconChevron,
   IconInfo,
   IconAlert,
+  IconAlertTriangle,
   IconCpu,
   IconDatabase,
   IconSliders,

@@ -7,12 +7,14 @@ export interface TrainingSchedule {
   totalEpochs: number;
   saveEvery: number;
   warmupSteps: number;
+  scheduler?: string;
 }
 
 const DEFAULT_SCHEDULE: TrainingSchedule = {
   totalEpochs: 100,
   saveEvery: 5,
   warmupSteps: 2000,
+  scheduler: "cosine",
 };
 
 export interface VramMeasureState {
@@ -70,6 +72,11 @@ interface RunConfigState {
 
   vramMeasure: VramMeasureState;
 
+  // New fields for HyperparamsSection
+  optimizer: string;
+  gradClip: number;
+  emaDecay: number;
+
   setRunName: (v: string) => void;
   setDevice: (v: string) => void;
   setFp16: (v: boolean) => void;
@@ -78,6 +85,9 @@ interface RunConfigState {
   setBatchSize: (v: number) => void;
   setPatchSize: (v: number) => void;
   setLearningRate: (v: number) => void;
+  setOptimizer: (v: string) => void;
+  setGradClip: (v: number) => void;
+  setEmaDecay: (v: number) => void;
   setSeed: (v: number) => void;
   setWeightDecay: (v: number) => void;
   setBetas: (v: [number, number]) => void;
@@ -158,6 +168,11 @@ export const useRunConfigStore = create<RunConfigState>()(
       validationFullImageLimit: 8,
       lossConfig: getDefaultLosses(),
 
+      // New fields
+      optimizer: "adamw",
+      gradClip: 1.0,
+      emaDecay: 0.999,
+
       selectedInstance: null,
       instanceArchitecture: null,
       instanceScale: null,
@@ -185,6 +200,9 @@ export const useRunConfigStore = create<RunConfigState>()(
       setWeightDecay: (v) => set({ weightDecay: v }),
       setBetas: (v) => set({ betas: v }),
       setNumWorkers: (v) => set({ numWorkers: v }),
+      setOptimizer: (v) => set({ optimizer: v }),
+      setGradClip: (v) => set({ gradClip: v }),
+      setEmaDecay: (v) => set({ emaDecay: v }),
       setMetricsFrequency: (v) => set({ metricsFrequency: v }),
       setWriteMetricsFile: (v) => set({ writeMetricsFile: v }),
       setBenchmarkWarmup: (v) => set({ benchmarkWarmup: v }),
@@ -260,6 +278,9 @@ export const useRunConfigStore = create<RunConfigState>()(
         selectedDatasetPairs: s.selectedDatasetPairs,
         selectedValidationDataset: s.selectedValidationDataset,
         resumeFrom: s.resumeFrom,
+        optimizer: s.optimizer,
+        gradClip: s.gradClip,
+        emaDecay: s.emaDecay,
       }),
     },
   ),
