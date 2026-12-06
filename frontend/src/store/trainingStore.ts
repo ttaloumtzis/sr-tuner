@@ -132,6 +132,14 @@ export interface TrainingState {
   errorMessage: string | null;
   launchConfig: LaunchConfig | null;
 
+  // Derived values for Metrics screen
+  lastPsnr: number | null;
+  lastSsim: number | null;
+  lastLpips: number | null;
+  elapsedSec: number | null;
+  totalSteps: number | null;
+  step: number | null;
+
   setStatus: (status: TrainingStatus) => void;
   setError: (code: string, message: string) => void;
   setActiveRun: (runId: string | null) => void;
@@ -204,6 +212,14 @@ export const useTrainingStore = create<TrainingState>((set) => ({
   errorMessage: null,
   launchConfig: null,
 
+  // Derived values for Metrics screen
+  lastPsnr: null,
+  lastSsim: null,
+  lastLpips: null,
+  elapsedSec: null,
+  totalSteps: null,
+  step: null,
+
   setStatus: (status) => set({ status }),
   setError: (code, message) => set({ errorCode: code, errorMessage: message, status: "failed" }),
   setActiveRun: (runId) => set({ activeTrainingRunId: runId }),
@@ -240,6 +256,8 @@ export const useTrainingStore = create<TrainingState>((set) => ({
       totalBatch,
       speed,
       iter: s.iter + 1,
+      step: batch,
+      totalSteps: totalBatch,
       validationRunning: false,
       validationProgress: null,
     })),
@@ -272,6 +290,8 @@ export const useTrainingStore = create<TrainingState>((set) => ({
         fullSsim: fullSsim ?? s.fullSsim,
         fullEpoch: fullPsnr != null ? epoch : s.fullEpoch,
         bestPsnr: best,
+        lastPsnr: psnr,
+        lastSsim: ssim,
         psnrHistory: psnrH, ssimHistory: ssimH, metricEpochs: epochsH,
         fullPsnrHistory: fullPsnrH, fullSsimHistory: fullSsimH, fullEpochs: fullEpochsH,
         valLossHistory: valLossH,
@@ -353,5 +373,13 @@ export const useTrainingStore = create<TrainingState>((set) => ({
     errorCode: null,
     errorMessage: null,
     launchConfig: null,
+
+    // Derived values for Metrics screen
+    lastPsnr: null,
+    lastSsim: null,
+    lastLpips: null,
+    elapsedSec: null,
+    totalSteps: null,
+    step: null,
   }),
 }));
