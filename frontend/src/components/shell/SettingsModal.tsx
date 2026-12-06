@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useThemeStore, type Theme, type ThemeColors } from "../../store/themeStore";
-import { Btn, TextInput, Field } from "../ui";
+import { Btn, TextInput, Field, Dropdown } from "../ui";
 import { ConfirmScrim } from "../ui/ConfirmScrim";
 
 const VALID_HEX_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -890,21 +890,11 @@ export function SettingsModal({ open, onClose }: Props) {
                     What to show when the app launches
                   </div>
                 </div>
-                <select
-                  style={{
-                    background: "var(--bg3)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 4,
-                    padding: "4px 8px",
-                    fontSize: 11,
-                    color: "var(--text)",
-                    fontFamily: "var(--font-sans)",
-                  }}
-                >
-                  <option>Last project</option>
-                  <option>Project selector</option>
-                  <option>New project wizard</option>
-                </select>
+                <Dropdown
+                  options={["Last project", "Project selector", "New project wizard"]}
+                  placeholder="Select…"
+                  style={{ minWidth: 180 }}
+                />
               </label>
 
               <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
@@ -916,24 +906,11 @@ export function SettingsModal({ open, onClose }: Props) {
                     Interface language
                   </div>
                 </div>
-                <select
-                  style={{
-                    background: "var(--bg3)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 4,
-                    padding: "4px 8px",
-                    fontSize: 11,
-                    color: "var(--text)",
-                    fontFamily: "var(--font-sans)",
-                  }}
-                >
-                  <option>English</option>
-                  <option>Spanish</option>
-                  <option>French</option>
-                  <option>German</option>
-                  <option>Japanese</option>
-                  <option>Chinese (Simplified)</option>
-                </select>
+                <Dropdown
+                  options={["English", "Spanish", "French", "German", "Japanese", "Chinese (Simplified)"]}
+                  placeholder="Select…"
+                  style={{ minWidth: 180 }}
+                />
               </label>
             </div>
           </div>
@@ -956,20 +933,11 @@ export function SettingsModal({ open, onClose }: Props) {
                     Backend execution mode
                   </div>
                 </div>
-                <select
-                  style={{
-                    background: "var(--bg3)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 4,
-                    padding: "4px 8px",
-                    fontSize: 11,
-                    color: "var(--text)",
-                    fontFamily: "var(--font-sans)",
-                  }}
-                >
-                  <option>Virtual environment (venv)</option>
-                  <option>Sidecar container</option>
-                </select>
+                <Dropdown
+                  options={["Virtual environment (venv)", "Sidecar container"]}
+                  placeholder="Select…"
+                  style={{ minWidth: 180 }}
+                />
               </label>
 
               <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
@@ -981,22 +949,11 @@ export function SettingsModal({ open, onClose }: Props) {
                     Preferred compute backend for training/inference
                   </div>
                 </div>
-                <select
-                  style={{
-                    background: "var(--bg3)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 4,
-                    padding: "4px 8px",
-                    fontSize: 11,
-                    color: "var(--text)",
-                    fontFamily: "var(--font-sans)",
-                  }}
-                >
-                  <option>Auto-detect</option>
-                  <option>CUDA (NVIDIA)</option>
-                  <option>Metal (Apple Silicon)</option>
-                  <option>CPU only</option>
-                </select>
+                <Dropdown
+                  options={["Auto-detect", "CUDA (NVIDIA)", "Metal (Apple Silicon)", "CPU only"]}
+                  placeholder="Select…"
+                  style={{ minWidth: 180 }}
+                />
               </label>
 
               <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
@@ -1008,23 +965,11 @@ export function SettingsModal({ open, onClose }: Props) {
                     Amount of detail in application logs
                   </div>
                 </div>
-                <select
-                  style={{
-                    background: "var(--bg3)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 4,
-                    padding: "4px 8px",
-                    fontSize: 11,
-                    color: "var(--text)",
-                    fontFamily: "var(--font-sans)",
-                  }}
-                >
-                  <option>Error only</option>
-                  <option>Warning</option>
-                  <option>Info (default)</option>
-                  <option>Debug</option>
-                  <option>Trace</option>
-                </select>
+                <Dropdown
+                  options={["Error only", "Warning", "Info (default)", "Debug", "Trace"]}
+                  placeholder="Select…"
+                  style={{ minWidth: 180 }}
+                />
               </label>
 
               <div style={{ borderTop: "1px solid var(--border)", marginTop: 4 }} />

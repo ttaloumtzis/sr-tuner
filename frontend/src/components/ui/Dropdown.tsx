@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, CSSProperties } from "react";
 import ReactDOM from "react-dom";
 
 export interface DropdownOption {
@@ -13,6 +13,7 @@ interface DropdownProps {
   onChange?: (value: string) => void;
   placeholder?: string;
   mono?: boolean;
+  style?: CSSProperties;
 }
 
 function resolveOption(opt: string | DropdownOption): DropdownOption {
@@ -26,6 +27,7 @@ export function Dropdown({
   onChange,
   placeholder = "Select…",
   mono,
+  style,
 }: DropdownProps) {
   const [internalValue, setInternalValue] = useState(
     controlledValue ?? defaultValue ?? ""
@@ -125,6 +127,7 @@ export function Dropdown({
         style={{
           fontFamily: mono ? "var(--font-mono)" : "var(--font-sans)",
           color: selected ? "var(--text)" : "var(--dim)",
+          ...style,
         }}
       >
         <span className="dropdown-value">

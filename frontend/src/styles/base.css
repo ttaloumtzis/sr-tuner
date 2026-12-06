@@ -32,22 +32,6 @@ code {
   font-family: var(--font-mono);
 }
 
-/* Keep native <select> dropdowns dark (the popup option list ignores
-   inline styles and defaults to white on most platforms) */
-select {
-  background: var(--bg3) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius-sm) !important;
-  padding: 4px 8px !important;
-  font-size: 11px !important;
-  color: var(--text) !important;
-  font-family: var(--font-sans) !important;
-}
-select option {
-  background: var(--bg2) !important;
-  color: var(--text) !important;
-}
-
 /* ── Animations ── */
 
 @keyframes spin {
