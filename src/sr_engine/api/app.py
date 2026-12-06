@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.responses import StreamingResponse
 
+import torch
 from sr_engine.api.event_manager import SSEEventManager
 from sr_engine.api.middleware import RequestLogMiddleware
 from sr_engine.api.task_manager import BackgroundTaskManager
@@ -16,6 +17,12 @@ from sr_engine.api.routes import workspace, models, training, inference, dataset
 from sr_engine.utils.logging import configure_logging, get_logger
 
 log = get_logger(__name__)
+
+# Disable NNPACK on unsupported hardware (prevents spammy warnings on older CPUs)
+try:
+    torch.backends.nnpack.set_flags(False)
+except (AttributeError, RuntimeError):
+    pass
 
 # Global singletons (initialised at startup)
 events = SSEEventManager()

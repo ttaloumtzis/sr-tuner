@@ -6,7 +6,7 @@ export type ThemeMode = "light" | "dark" | "custom";
 
 export { type ThemeColors, type Theme } from "./themeConstants";
 
-function applyTheme(theme: Theme) {
+export function applyTheme(theme: Theme) {
   const root = document.documentElement;
   Object.entries(theme.colors).forEach(([key, value]) => {
     root.style.setProperty(`--${key}`, value);
@@ -88,15 +88,14 @@ export const useThemeStore = create<ThemeState>()(
       partialize: (state) => ({
         themes: state.themes.filter((t) => !t.isBuiltin),
         activeThemeId: state.activeThemeId,
+        customThemeDraft: state.customThemeDraft,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
           state.themes = [...builtinThemes, ...state.themes];
+          // Don't applyTheme here - let setActiveTheme handle it after hydration
           const active = state.themes.find((t) => t.id === state.activeThemeId);
-          if (active) {
-            applyTheme(active);
-          } else {
-            applyTheme(builtinThemes[0]);
+          if (!active) {
             state.activeThemeId = builtinThemes[0].id;
           }
         }

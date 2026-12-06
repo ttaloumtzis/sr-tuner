@@ -11,6 +11,13 @@ import torch
 import torchvision.utils as vutils
 from torch.utils.data import DataLoader, Dataset, random_split
 
+# Disable NNPACK on unsupported hardware (prevents spammy warnings on older CPUs)
+# Must be called before any NNPACK initialization
+try:
+    torch.backends.nnpack.set_flags(False)
+except (AttributeError, RuntimeError):
+    pass
+
 from sr_engine.utils.progress import ProgressReporter
 from sr_engine.device.backend import autocast_dtype
 from sr_engine.data.datasets import PairedImageFolderDataset
@@ -199,6 +206,8 @@ class Trainer:
             cancel_check: Callable returning True when cancellation is requested.
         """
         self.model_cfg = model_cfg
+        if device == "auto":
+            device = "cuda" if torch.cuda.is_available() else "cpu"
         self.device = torch.device(device)
         self.train_cfg = train_cfg
         self.metrics_stream = metrics_stream

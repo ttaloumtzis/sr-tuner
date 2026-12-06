@@ -2,6 +2,34 @@
    Driven by var(--…) tokens from styles/tokens.css.
    Unprefixed classes are app-wide; screen-scoped classes keep their ts-/sr- prefixes. */
 
+/* ── Global accessibility: focus-visible & reduced motion ── */
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Ensure buttons/links have visible focus */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
 /* ── Buttons ── */
 .btn {
   font-size: 12px;
@@ -285,12 +313,14 @@
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
   max-height: 200px;
   overflow-y: auto;
+  color: var(--text);
 }
 .dropdown-option {
   padding: 6px 9px;
   font-size: 12px;
   cursor: pointer;
   transition: background 0.1s;
+  color: var(--text);
 }
 .dropdown-option:hover {
   background: var(--bg3);

@@ -4,6 +4,14 @@ import signal
 from pathlib import Path
 import click
 
+import torch
+
+# Disable NNPACK on unsupported hardware (prevents spammy warnings on older CPUs)
+try:
+    torch.backends.nnpack.set_flags(False)
+except (AttributeError, RuntimeError):
+    pass
+
 from sr_engine.workspace import Workspace
 
 from .cmd_dataset import dataset

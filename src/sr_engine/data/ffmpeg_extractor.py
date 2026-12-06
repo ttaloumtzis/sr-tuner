@@ -37,7 +37,7 @@ class FFmpegExtractor:
     DECODER_PRIORITY: dict[str, list[str]] = {
         "av1":  ["av1_vaapi", "av1_cuvid", "av1_qsv", "libdav1d", "libaom-av1"],
         "hevc": ["hevc_vaapi", "hevc_cuvid", "hevc_qsv", "hevc"],
-        "h264": ["h264_vaapi", "h264_cuvid", "h264_qsv", "h264"],
+        "h264": ["h264_vaapi", "h264_cuvid", "h264_qsv", "h264", "libopenh264"],
     }
 
     def __init__(self, prefer_hardware: bool = False) -> None:
@@ -124,21 +124,51 @@ class FFmpegExtractor:
 
     # ── decoder selection ────────────────────────────────────────────────────
 
-    def select_decoder(self, info: VideoInfo) -> str | None:
+    def select_decoder(self, info: VideoInfo) -> tuple[str, str]:
+        """Returns (decoder_name, hwaccel_method). hwaccel_method is 'none', 'vaapi', 'cuda', or 'qsv'."""
         candidates = self.DECODER_PRIORITY.get(info.codec_name)
         if not candidates:
-            return None
+            raise RuntimeError(
+                f"No decoder candidates for codec '{info.codec_name}'. "
+                f"Supported codecs: {', '.join(self.DECODER_PRIORITY.keys())}"
+            )
 
-        if not self._prefer_hardware:
-            sw_candidates = [c for c in candidates if "vaapi" not in c and "cuvid" not in c and "qsv" not in c]
-            if sw_candidates:
-                candidates = sw_candidates
+        # First pass: prefer hardware if available and not disabled
+        if self._prefer_hardware:
+            for dec in candidates:
+                if self._decoder_works(dec):
+                    hwaccel = self._hwaccel_for_decoder(dec)
+                    return dec, hwaccel
 
-        for dec in candidates:
+        # Second pass: try software decoders
+        sw_candidates = [c for c in candidates if "vaapi" not in c and "cuvid" not in c and "qsv" not in c]
+        for dec in sw_candidates:
             if self._decoder_works(dec):
-                return dec
+                return dec, "none"
 
-        return None
+        # Third pass: if hardware was disabled but only hardware works, try it
+        if not self._prefer_hardware:
+            for dec in candidates:
+                if self._decoder_works(dec):
+                    hwaccel = self._hwaccel_for_decoder(dec)
+                    return dec, hwaccel
+
+        # No decoder works - give actionable error
+        raise RuntimeError(
+            f"ffmpeg has no working decoder for '{info.codec_name}' (tried: {', '.join(candidates)}). "
+            f"Install ffmpeg with HEVC support (e.g. 'sudo apt install ffmpeg libhevc-dev' or "
+            f"'brew install ffmpeg' on macOS), or re-encode the video: "
+            f"ffmpeg -i {info.codec_name}_input.mp4 -c:v libx264 -crf 18 -pix_fmt yuv420p output.mp4"
+        )
+
+    def _hwaccel_for_decoder(self, decoder: str) -> str:
+        if decoder.endswith("_vaapi"):
+            return "vaapi"
+        if decoder.endswith("_cuvid"):
+            return "cuda"
+        if decoder.endswith("_qsv"):
+            return "qsv"
+        return "none"
 
     def _decoder_works(self, decoder: str) -> bool:
         try:
@@ -167,7 +197,7 @@ class FFmpegExtractor:
         self._ensure_binary("ffmpeg")
         out_dir.mkdir(parents=True, exist_ok=True)
 
-        decoder = self.select_decoder(info)
+        decoder, hwaccel = self.select_decoder(info)
         padding = max(6, len(str(info.frame_count)))
         output_pattern = str(out_dir / f"%0{padding}d.png")
 
@@ -180,11 +210,10 @@ class FFmpegExtractor:
             "ffmpeg",
             "-loglevel", "error",
             "-ss", str(start_time),
-            "-hwaccel", "none",
+            "-hwaccel", hwaccel,
+            "-c:v", decoder,
+            "-i", str(video_path),
         ]
-        if decoder:
-            cmd.extend(["-c:v", decoder])
-        cmd.extend(["-i", str(video_path)])
         if duration is not None:
             cmd.extend(["-t", str(duration)])
         cmd.extend([

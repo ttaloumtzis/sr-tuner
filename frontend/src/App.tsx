@@ -9,7 +9,7 @@ import { ConnectionErrorDialog } from "./components/shell/ConnectionErrorDialog"
 import { SettingsModal } from "./components/shell/SettingsModal";
 import { useProjectStore } from "./store/projectStore";
 import { useUiStore } from "./store/uiStore";
-import { useThemeStore } from "./store/themeStore";
+import { useThemeStore, applyTheme } from "./store/themeStore";
 import { useSSEConnection } from "./hooks/useSSEConnection";
 import { useTrainingSSE } from "./hooks/useTrainingSSE";
 import { initApiUrl, initWorkspace } from "./lib/api";
@@ -104,10 +104,10 @@ export default function App() {
   const settingsOpen = useThemeStore((s) => s.settingsOpen);
   const setSettingsOpen = useThemeStore((s) => s.setSettingsOpen);
 
-  // Keyboard shortcut: Cmd/Ctrl+, to open settings
+  // Keyboard shortcut: Cmd/Ctrl+Shift+, to open settings (avoids browser find)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === ",") {
         e.preventDefault();
         setSettingsOpen(true);
       }
@@ -116,15 +116,23 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [setSettingsOpen]);
 
-  // Initialize theme on mount
+  // Initialize theme on mount and keep in sync with store
   useEffect(() => {
+    // Apply current active theme immediately
     const active = useThemeStore.getState().getActiveTheme();
     if (active) {
-      const root = document.documentElement;
-      (Object.entries(active.colors) as [string, string][]).forEach(([key, value]) => {
-        root.style.setProperty(`--${key}`, value);
-      });
+      applyTheme(active);
     }
+
+    // Subscribe to theme changes (activeThemeId or themes array)
+    const unsub = useThemeStore.subscribe((state) => {
+      const current = state.getActiveTheme();
+      if (current) {
+        applyTheme(current);
+      }
+    });
+
+    return () => unsub();
   }, []);
 
   useEffect(() => {

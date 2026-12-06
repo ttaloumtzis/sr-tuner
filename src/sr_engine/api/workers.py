@@ -9,6 +9,13 @@ from pathlib import Path
 import torch
 import structlog
 
+# Disable NNPACK on unsupported hardware (prevents spammy warnings on older CPUs)
+# Must be called before any NNPACK initialization
+try:
+    torch.backends.nnpack.set_flags(False)
+except (AttributeError, RuntimeError):
+    pass
+
 from sr_engine.api.callbacks import SSECallback
 from sr_engine.api.event_manager import SSEEventManager
 from sr_engine.api.progress import SSEProgressReporter
@@ -208,7 +215,7 @@ def _run_training_subprocess(
             load_weights_from=load_weights_from,
             resume_from=resume_from,
             checkpoint_dir=run_dir,
-            device=train_cfg.get("device", "cuda"),
+            device=train_cfg.get("device", "auto"),
             validation_enabled=val_enabled,
             validation_split=val_split,
             val_dataset_dir=val_dataset_dir,

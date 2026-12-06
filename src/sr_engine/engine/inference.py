@@ -8,6 +8,12 @@ import cv2
 import numpy as np
 import torch
 
+# Disable NNPACK on unsupported hardware (prevents spammy warnings on older CPUs)
+try:
+    torch.backends.nnpack.set_flags(False)
+except (AttributeError, RuntimeError):
+    pass
+
 from sr_engine.utils.io import read_image_tensor
 from sr_engine.utils.progress import ProgressReporter
 

@@ -19,9 +19,9 @@ export function AdvancedSection({ customConfigPath, onCustomConfigPath }: Advanc
   const s = useRunConfigStore();
 
   const deviceOptions: DropdownOption[] = [
-    { value: "cuda:0", label: "cuda:0" },
+    { value: "auto", label: "auto (recommended)" },
     { value: "cpu", label: "cpu" },
-    { value: "auto", label: "auto" },
+    { value: "cuda:0", label: "cuda:0" },
   ];
 
   return (
