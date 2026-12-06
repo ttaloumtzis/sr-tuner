@@ -1,5 +1,5 @@
 /* ── SR Tuner theme: reusable component classes ──
-   Driven by var(--…) tokens from styles/tokens.css.
+   Driven by var(--…) tokens from styles/tokens.css;
    Unprefixed classes are app-wide; screen-scoped classes keep their ts-/sr- prefixes. */
 
 /* ── Buttons ── */
@@ -762,7 +762,7 @@
 .collapsible-icon {
   color: var(--muted);
   display: flex;
-  flex-shrink: 0.
+  flex-shrink: 0;
 }
 
 .collapsible-title {
@@ -815,177 +815,177 @@
   font-size: 12px;
   color: var(--text);
   flex: 1;
-  min-width: 0.
-  overflow: hidden.
-  text-overflow: ellipsis.
-  white-space: nowrap.
-  outline: none.
-  font-family: var(--font-mono).
-  transition: border-color var(--motion-fast) var(--ease-out).
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  outline: none;
+  font-family: var(--font-mono);
+  transition: border-color var(--motion-fast) var(--ease-out);
 }
 
 .path-input-field:focus {
-  border-color: var(--focus).
+  border-color: var(--focus);
 }
 
 .path-input-field-empty {
-  color: var(--dim).
+  color: var(--dim);
 }
 
 /* ── Drop Zones ── */
 .dropzone {
-  display: flex.
-  flex-direction: column.
-  align-items: center.
-  gap: var(--space-2).
-  border: 1.5px dashed var(--border).
-  border-radius: var(--radius-md).
-  padding: var(--space-4).
-  transition: all var(--motion-fast) var(--ease-out).
-  cursor: pointer.
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  transition: all var(--motion-fast) var(--ease-out);
+  cursor: pointer;
 }
 
 .dropzone:hover,
 .dropzone-active {
-  border-color: var(--primary).
-  background: var(--primary-dim).
+  border-color: var(--primary);
+  background: var(--primary-dim);
 }
 
 .dropzone-compact {
-  min-height: 60px.
-  padding: var(--space-3).
+  min-height: 60px;
+  padding: var(--space-3);
 }
 
 .dropzone-large {
-  border-width: 2px.
-  border-radius: var(--radius-lg).
-  padding: var(--space-6).
+  border-width: 2px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
 }
 
 .dropzone-label {
-  font-size: 11px.
-  color: var(--dim).
-  font-family: var(--font-sans).
-  text-align: center.
+  font-size: 11px;
+  color: var(--dim);
+  font-family: var(--font-sans);
+  text-align: center;
 }
 
 .dropzone-large .dropzone-label {
-  font-size: 13px.
-  color: var(--muted).
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .dropzone-sublabel {
-  font-size: 10px.
-  color: var(--dim).
-  font-family: var(--font-sans).
-  text-align: center.
+  font-size: 10px;
+  color: var(--dim);
+  font-family: var(--font-sans);
+  text-align: center;
 }
 
 .dropzone-name {
-  font-size: 11px.
-  color: var(--text).
-  font-family: var(--font-mono).
-  text-align: center.
-  overflow: hidden.
-  text-overflow: ellipsis.
-  white-space: nowrap.
-  width: 100%.
+  font-size: 11px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
 }
 
 .dropzone-actions {
-  display: flex.
-  gap: var(--space-1).
+  display: flex;
+  gap: var(--space-1);
 }
 
 .dropzone-row {
-  border: 1px solid var(--border).
-  border-radius: var(--radius-sm).
-  overflow: hidden.
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
 }
 
 .dropzone-row-grid {
-  display: grid.
-  grid-template-columns: 1fr 30px.
-  padding: 6px 10px.
-  align-items: center.
+  display: grid;
+  grid-template-columns: 1fr 30px;
+  padding: 6px 10px;
+  align-items: center;
 }
 
 .dropzone-row-name {
-  font-size: 11px.
-  font-family: var(--font-mono).
-  color: var(--text).
-  overflow: hidden.
-  text-overflow: ellipsis.
-  white-space: nowrap.
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dropzone-row-clear {
-  background: none.
-  border: none.
-  color: var(--muted).
-  cursor: pointer.
-  font-size: 14px.
-  line-height: 1.
-  padding: 2px.
-  opacity: 0.4.
-  transition: opacity var(--motion-fast) var(--ease-out).
-  border-radius: var(--radius-sm).
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px;
+  opacity: 0.4;
+  transition: opacity var(--motion-fast) var(--ease-out);
+  border-radius: var(--radius-sm);
 }
 
 .dropzone-row-clear:hover {
-  opacity: 1.
-  color: var(--error).
-  background: var(--error-dim).
+  opacity: 1;
+  color: var(--error);
+  background: var(--error-dim);
 }
 
 /* ── Scrim / Confirm Dialogs ── */
 .scrim {
-  position: absolute.
-  inset: 0.
-  background: rgba(0, 0, 0, 0.6).
-  display: flex.
-  align-items: center.
-  justify-content: center.
-  z-index: var(--z-modal).
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-modal);
 }
 
 .scrim-box {
-  background: var(--bg1).
-  border: 1px solid var(--border).
-  border-radius: var(--radius-lg).
-  padding: var(--space-5) var(--space-6).
-  max-width: 400px.
-  width: calc(100% - var(--space-6)).
-  display: flex.
-  flex-direction: column.
-  gap: var(--space-4).
-  box-shadow: var(--shadow-xl).
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-6);
+  max-width: 400px;
+  width: calc(100% - var(--space-6));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-shadow: var(--shadow-xl);
 }
 
 /* ── Modal / Dialog ── */
 .modal-overlay {
-  position: fixed.
-  inset: 0.
-  background: rgba(0, 0, 0, 0.6).
-  display: flex.
-  align-items: center.
-  justify-content: center.
-  z-index: var(--z-modal).
-  padding: var(--space-4).
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-modal);
+  padding: var(--space-4);
 }
 
 .modal-content {
-  background: var(--bg1).
-  border: 1px solid var(--border).
-  border-radius: var(--radius-lg).
-  padding: var(--space-5) var(--space-6).
-  width: min(520px, 100%).
-  max-height: 85vh.
-  display: flex.
-  flex-direction: column.
-  gap: var(--space-4).
-  box-shadow: var(--shadow-xl).
-  animation: modal-enter var(--motion-normal) var(--ease-out).
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-6);
+  width: min(520px, 100%);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-shadow: var(--shadow-xl);
+  animation: modal-enter var(--motion-normal) var(--ease-out);
 }
 
 @keyframes modal-enter {
@@ -995,29 +995,29 @@
 
 /* ── Toast ── */
 .toast-container {
-  position: fixed.
-  bottom: var(--space-4).
-  right: var(--space-4).
-  display: flex.
-  flex-direction: column.
-  gap: var(--space-2).
-  z-index: var(--z-toast-container).
-  pointer-events: none.
+  position: fixed;
+  bottom: var(--space-4);
+  right: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  z-index: var(--z-toast-container);
+  pointer-events: none;
 }
 
 .toast {
-  pointer-events: auto.
-  background: var(--bg1).
-  border: 1px solid var(--border).
-  border-radius: var(--radius-md).
-  padding: var(--space-3) var(--space-4).
-  display: flex.
-  align-items: flex-start.
-  gap: var(--space-2).
-  min-width: 280px.
-  max-width: 400px.
-  box-shadow: var(--shadow-lg).
-  animation: toast-enter var(--motion-normal) var(--ease-out-back).
+  pointer-events: auto;
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 280px;
+  max-width: 400px;
+  box-shadow: var(--shadow-lg);
+  animation: toast-enter var(--motion-normal) var(--ease-out-back);
 }
 
 @keyframes toast-enter {
@@ -1031,278 +1031,278 @@
 .toast-error { border-left: 3px solid var(--error); }
 
 .toast-icon {
-  flex-shrink: 0.
-  margin-top: 1px.
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .toast-body {
-  flex: 1.
-  min-width: 0.
-  font-size: 12px.
-  color: var(--text).
-  font-family: var(--font-sans).
-  line-height: 1.4.
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.4;
 }
 
 .toast-close {
-  flex-shrink: 0.
-  background: none.
-  border: none.
-  color: var(--dim).
-  cursor: pointer.
-  padding: 2px.
-  border-radius: var(--radius-sm).
-  line-height: 1.
-  transition: color var(--motion-fast), background var(--motion-fast).
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: var(--dim);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  line-height: 1;
+  transition: color var(--motion-fast), background var(--motion-fast);
 }
 
 .toast-close:hover {
-  color: var(--text).
-  background: var(--bg3).
+  color: var(--text);
+  background: var(--bg3);
 }
 
 /* ── App Shell Chrome ── */
 .bar {
-  display: flex.
-  align-items: center.
-  background: var(--bg1).
-  border-bottom: 1px solid var(--border).
-  flex-shrink: 0.
+  display: flex;
+  align-items: center;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .bar-top {
-  border-bottom: none.
-  border-top: 1px solid var(--border).
+  border-bottom: none;
+  border-top: 1px solid var(--border);
 }
 
 .bar-stretch {
-  align-items: stretch.
+  align-items: stretch;
 }
 
 .titlebar {
-  height: var(--titlebar-h).
-  padding: 0 var(--space-3).
-  user-select: none.
-  position: relative.
-  z-index: 10001.
+  height: var(--titlebar-h);
+  padding: 0 var(--space-3);
+  user-select: none;
+  position: relative;
+  z-index: 10001;
 }
 
 .titlebar-center {
-  flex: 1.
-  display: flex.
-  justify-content: center.
-  align-items: center.
-  gap: var(--space-2).
-  min-width: 0.
-  height: 100%.
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 100%;
 }
 
 .titlebar-title {
-  color: var(--text).
-  font-size: 12px.
-  font-family: var(--font-mono).
-  font-weight: 600.
-  white-space: nowrap.
-  overflow: hidden.
-  text-overflow: ellipsis.
-  max-width: 280px.
+  color: var(--text);
+  font-size: 12px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
 }
 
 .titlebar-subtitle {
-  color: var(--muted).
-  font-size: 11px.
-  font-family: var(--font-mono).
-  white-space: nowrap.
-  overflow: hidden.
-  text-overflow: ellipsis.
-  max-width: 320px.
+  color: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
 }
 
 .titlebar-brand {
-  color: var(--primary).
-  font-size: 12px.
-  font-family: var(--font-mono).
-  font-weight: 700.
-  letter-spacing: 0.04em.
+  color: var(--primary);
+  font-size: 12px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .titlebar-spacer {
-  width: 48px.
-  flex-shrink: 0.
+  width: 48px;
+  flex-shrink: 0;
 }
 
 .titlebar-icon-btn {
-  background: none.
-  border: none.
-  color: var(--muted).
-  font-size: 14px.
-  cursor: pointer.
-  padding: 2px 6px.
-  margin-right: var(--space-1).
-  flex-shrink: 0.
-  line-height: 1.
-  border-radius: var(--radius-sm).
-  transition: color var(--motion-fast), background var(--motion-fast).
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 6px;
+  margin-right: var(--space-1);
+  flex-shrink: 0;
+  line-height: 1;
+  border-radius: var(--radius-sm);
+  transition: color var(--motion-fast), background var(--motion-fast);
 }
 
 .titlebar-icon-btn:hover {
-  color: var(--text).
-  background: var(--bg2).
+  color: var(--text);
+  background: var(--bg2);
 }
 
 .titlebar-save {
-  font-size: 11px.
-  font-family: var(--font-sans).
-  padding: 4px 10px.
-  border-radius: var(--radius-sm).
-  cursor: pointer.
-  transition: all var(--motion-fast) var(--ease-out).
-  flex-shrink: 0.
+  font-size: 11px;
+  font-family: var(--font-sans);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--motion-fast) var(--ease-out);
+  flex-shrink: 0;
 }
 
 .titlebar-save-on {
-  background: var(--primary-dim).
-  border: 1px solid var(--primary).
-  color: var(--primary).
-  font-weight: 600.
+  background: var(--primary-dim);
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  font-weight: 600;
 }
 
 .titlebar-save-off {
-  background: var(--bg3).
-  border: 1px solid var(--border).
-  color: var(--muted).
-  font-weight: 400.
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .statusbar {
-  height: var(--statusbar-h).
-  padding: 0 var(--space-3).
-  justify-content: space-between.
-  font-size: 11px.
-  font-family: var(--font-mono).
-  color: var(--muted).
-  background: var(--bg1).
-  border-top: 1px solid var(--border).
+  height: var(--statusbar-h);
+  padding: 0 var(--space-3);
+  justify-content: space-between;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+  background: var(--bg1);
+  border-top: 1px solid var(--border);
 }
 
 .tabbar {
-  height: var(--tabbar-h).
-  padding: 0 var(--space-2).
-  gap: var(--space-1).
-  overflow-x: auto.
-  background: var(--bg1).
-  border-bottom: 1px solid var(--border).
+  height: var(--tabbar-h);
+  padding: 0 var(--space-2);
+  gap: var(--space-1);
+  overflow-x: auto;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
 }
 
 .traffic-light {
-  display: flex.
-  gap: 6px.
-  align-items: center.
-  flex-shrink: 0.
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .traffic-light button {
-  width: 12px.
-  height: 12px.
-  border-radius: 50%.
-  border: none.
-  cursor: pointer.
-  padding: 0.
-  flex-shrink: 0.
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
 }
 
 /* ── Typography Utilities ── */
 .text-display {
-  font-size: 28px.
-  font-weight: 600.
-  line-height: 1.1.
-  letter-spacing: -0.02em.
-  font-family: var(--font-mono).
-  color: var(--text).
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-family: var(--font-mono);
+  color: var(--text);
 }
 
 .text-h1 {
-  font-size: 20px.
-  font-weight: 600.
-  line-height: 1.2.
-  letter-spacing: -0.01em.
-  font-family: var(--font-mono).
-  color: var(--text).
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-family: var(--font-mono);
+  color: var(--text);
 }
 
 .text-h2 {
-  font-size: 16px.
-  font-weight: 600.
-  line-height: 1.3.
-  font-family: var(--font-mono).
-  color: var(--text).
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-family: var(--font-mono);
+  color: var(--text);
 }
 
 .text-h3 {
-  font-size: 13px.
-  font-weight: 600.
-  line-height: 1.4.
-  font-family: var(--font-mono).
-  color: var(--text).
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-family: var(--font-mono);
+  color: var(--text);
 }
 
 .text-body-lg {
-  font-size: 14px.
-  font-weight: 400.
-  line-height: 1.6.
-  font-family: var(--font-sans).
-  color: var(--text).
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.6;
+  font-family: var(--font-sans);
+  color: var(--text);
 }
 
 .text-body {
-  font-size: 13px.
-  font-weight: 400.
-  line-height: 1.5.
-  font-family: var(--font-sans).
-  color: var(--text).
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  font-family: var(--font-sans);
+  color: var(--text);
 }
 
 .text-body-sm {
-  font-size: 12px.
-  font-weight: 400.
-  line-height: 1.5.
-  font-family: var(--font-sans).
-  color: var(--text).
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  font-family: var(--font-sans);
+  color: var(--text);
 }
 
 .text-label {
-  font-size: 11px.
-  font-weight: 500.
-  line-height: 1.3.
-  letter-spacing: 0.08em.
-  font-family: var(--font-sans).
-  color: var(--muted).
-  text-transform: uppercase.
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  color: var(--muted);
+  text-transform: uppercase;
 }
 
 .text-caption {
-  font-size: 10px.
-  font-weight: 400.
-  line-height: 1.4.
-  letter-spacing: 0.04em.
-  font-family: var(--font-sans).
-  color: var(--dim).
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  font-family: var(--font-sans);
+  color: var(--dim);
 }
 
 .text-mono {
-  font-size: 12px.
-  font-weight: 400.
-  line-height: 1.4.
-  font-family: var(--font-mono).
-  color: var(--text).
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  font-family: var(--font-mono);
+  color: var(--text);
 }
 
 .text-mono-sm {
-  font-size: 11px.
-  font-weight: 400.
-  line-height: 1.4.
-  font-family: var(--font-mono).
-  color: var(--muted).
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  font-family: var(--font-mono);
+  color: var(--muted);
 }
 
 .text-primary { color: var(--text); }
@@ -1346,19 +1346,19 @@
 
 /* ── Skip Link ── */
 .skip-link {
-  position: absolute.
-  top: -100%.
-  left: var(--space-4).
-  background: var(--primary).
-  color: var(--bg0).
-  padding: var(--space-2) var(--space-3).
-  border-radius: var(--radius-md).
-  font-size: 13px.
-  font-weight: 500.
-  font-family: var(--font-sans).
-  z-index: var(--z-toast-container).
-  transition: top var(--motion-fast) var(--ease-out).
+  position: absolute;
+  top: -100%;
+  left: var(--space-4);
+  background: var(--primary);
+  color: var(--bg0);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  z-index: var(--z-toast-container);
+  transition: top var(--motion-fast) var(--ease-out);
 }
 .skip-link:focus {
-  top: var(--space-4).
+  top: var(--space-4);
 }
