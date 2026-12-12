@@ -480,6 +480,67 @@
 .progress-fill-error { background: var(--error); }
 .progress-fill-info { background: var(--accent); }
 
+/* ── Loading Skeletons ── */
+.skeleton {
+  background: var(--bg3);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  position: relative;
+  pointer-events: none;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--bg3) 0%,
+    var(--bg2) 50%,
+    var(--bg3) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+.skeleton-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+.skeleton-text-sm {
+  width: 40%;
+  height: 11px;
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-text-md {
+  width: 70%;
+  height: 12px;
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-text-lg {
+  width: 90%;
+  height: 14px;
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-full);
+}
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 /* ── Inline Alerts ── */
 .inline-alert {
   display: flex;

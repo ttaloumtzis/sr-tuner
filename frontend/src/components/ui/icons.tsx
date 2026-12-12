@@ -183,6 +183,133 @@ export function IconFile({ size = 18, color = "currentColor", style, strokeWidth
   );
 }
 
+export function IconDownload({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points="7 10 12 15 17 10" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+      <line x1="12" y1="15" x2="12" y2="3" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconZoomIn({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <circle cx="11" cy="11" r="8" stroke={color} strokeWidth={strokeWidth} />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+      <line x1="11" y1="8" x2="11" y2="14" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+      <line x1="8" y1="11" x2="14" y2="11" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconZoomOut({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <circle cx="11" cy="11" r="8" stroke={color} strokeWidth={strokeWidth} />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+      <line x1="8" y1="11" x2="14" y2="11" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconMaximize({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconMinimize({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M8 3H5a2 2 0 01-2 2v3m18 0V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 012 2h3M16 21h3a2 2 0 012-2v-3" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconPause({ size = 18, color = "currentColor", style }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <rect x="6" y="4" width="4" height="16" rx="1" fill={color} />
+      <rect x="14" y="4" width="4" height="16" rx="1" fill={color} />
+    </svg>
+  );
+}
+
+export function IconX({ size = 18, color = "currentColor", style, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M18 6L6 18M6 6l12 12" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconEye({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M1 12a10.5 10.5 0 0120 0 10.5 10.5 0 01-20 0" stroke={color} strokeWidth={strokeWidth} />
+      <circle cx="12" cy="12" r="3" fill={color} />
+    </svg>
+  );
+}
+
+export function IconRotateCcw({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M3 3v5h5" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconCopy({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <rect x="9" y="9" width="13" height="13" rx="2" stroke={color} strokeWidth={strokeWidth} />
+      <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconFolderOpen({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M20 20a2 2 0 002-2V8a2 2 0 00-2-2h-7.9a2 2 0 01-1.69-.9L9.6 3.9A2 2 0 007.93 3H4a2 2 0 00-2 2v13a2 2 0 002 2Z" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M2 10h20" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconImage({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <rect x="3" y="3" width="18" height="18" rx="2" stroke={color} strokeWidth={strokeWidth} />
+      <circle cx="8.5" cy="8.5" r="1.5" fill={color} />
+      <path d="M21 15l-5-5L5 21" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconLayout({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <rect x="3" y="3" width="18" height="18" rx="2" stroke={color} strokeWidth={strokeWidth} />
+      <path d="M3 9h18M9 3v18" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconExpand({ size = 18, color = "currentColor", style, strokeWidth = 1.8 }: IconProps) {
+  return (
+    <svg {...base(size)} style={style}>
+      <path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 // Export all icons as a namespace for easy importing
 export const Icons = {
   IconCheck,
@@ -201,6 +328,20 @@ export const Icons = {
   IconBarChart,
   IconHistory,
   IconPlay,
+  IconPause,
+  IconX,
+  IconEye,
+  IconRotateCcw,
+  IconCopy,
+  IconFolderOpen,
+  IconImage,
+  IconLayout,
+  IconExpand,
+  IconDownload,
+  IconZoomIn,
+  IconZoomOut,
+  IconMaximize,
+  IconMinimize,
   IconFolder,
   IconFile,
 };

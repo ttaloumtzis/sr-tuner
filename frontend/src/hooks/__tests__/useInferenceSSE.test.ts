@@ -62,7 +62,7 @@ describe("useInferenceSSE", () => {
 
     expect(mockGetJobStatus).toHaveBeenCalled();
     expect(useInferenceStore.getState().status).toBe("done");
-    expect(useInferenceStore.getState().result?.output).toBe("/out/foo_sr.png");
+    expect(useInferenceStore.getState().resultImage).toBe("/out/foo_sr.png");
   });
 
   it("stores the rich result delivered with the done event", async () => {
@@ -88,8 +88,8 @@ describe("useInferenceSSE", () => {
     });
 
     expect(useInferenceStore.getState().status).toBe("done");
-    expect(useInferenceStore.getState().result?.output).toBe("/out/foo_sr.png");
-    expect(useInferenceStore.getState().result?.preview_input_path).toBe("/preview/in.png");
+    expect(useInferenceStore.getState().resultImage).toBe("/out/foo_sr.png");
+    expect(useInferenceStore.getState().resultMetrics?.timeMs).toBe(1234);
   });
 
   it("applies the error event and stops the stream", async () => {

@@ -28,7 +28,7 @@ function TabContent() {
   const activeTab = useUiStore((s) => s.activeTab);
 
   return (
-    <div style={{ flex: 1, overflow: "auto", background: "var(--bg0)", display: "flex", flexDirection: "column" }}>
+    <div id="main" style={{ flex: 1, overflow: "auto", background: "var(--bg0)", display: "flex", flexDirection: "column" }}>
       {activeTab === "dataset" && <ScreenDatasetSetup />}
       {activeTab === "model" && <ScreenModelConfig />}
       {activeTab === "training" && <ScreenTrainingSetup />}
@@ -283,6 +283,8 @@ export default function App() {
 
   return (
     <ToastProvider>
+      {/* Skip link for keyboard navigation */}
+      <a href="#main" className="skip-link">Skip to main content</a>
       {content}
       <ConnectionErrorDialog open={showDialog} onRetry={retry} onExit={handleExit} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />

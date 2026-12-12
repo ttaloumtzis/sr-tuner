@@ -126,6 +126,7 @@ export interface InferParams {
   tile?: number;
   overlap?: number;
   device?: string;
+  fp16?: boolean;
 }
 
 export interface JobAccepted {

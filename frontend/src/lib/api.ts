@@ -93,6 +93,7 @@ export const listDatasets = (scale?: number) => {
 // ── Inference ───────────────────────────────────────────────────────────
 
 export const startInference = (params: InferParams) => request<JobAccepted>("POST", "/api/infer/start", params);
+export const startBatchInference = (params: InferParams & { input_dir: string; recursive?: boolean; pattern?: string }) => request<{ job_ids: string[] }>("POST", "/api/infer/batch", params);
 
 /**
  * Platform Pictures directory (e.g. `~/Pictures` on Linux/macOS,

@@ -68,14 +68,14 @@ export function useInferenceSSE() {
             case "progress_update": {
               const n = (event.n as number) ?? 1;
               const s = useInferenceStore.getState();
-              const total = s.tilesTotal;
-              store.setTileProgress(s.tilesDone + n, total);
+              const total = s.tileProgress.total;
+              store.setTileProgress(s.tileProgress.current + n, total);
               break;
             }
             case "progress_end": {
               store.setTileProgress(
-                useInferenceStore.getState().tilesTotal,
-                useInferenceStore.getState().tilesTotal,
+                useInferenceStore.getState().tileProgress.total,
+                useInferenceStore.getState().tileProgress.total,
               );
               break;
             }

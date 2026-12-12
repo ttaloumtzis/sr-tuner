@@ -82,7 +82,7 @@ export function ModelPanel() {
       setRunDisplays(new Map());
       setSelRun(null);
       setRunCheckpoints([]);
-      store.setInstance(store.preselectedInstance);
+      store.setInstance(store.preselectedInstance ?? null);
       store.setVersion(null);
       store.setModelPath(pre);
       store.setPreselectedInstance(null);
