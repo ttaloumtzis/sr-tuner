@@ -1,0 +1,398 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 1'  # Weekly Monday 3 AM
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+  security-events: write
+  actions: read
+
+env:
+  # Pinned action versions for supply chain security
+  ACTIONS_CHECKOUT: 'actions/checkout@v4'
+  ACTIONS_SETUP_NODE: 'actions/setup-node@v4'
+  ACTIONS_SETUP_PYTHON: 'actions/setup-python@v5'
+  ASTRAL_SETUP_UV: 'astral-sh/setup-uv@v6'
+  SWATINEM_RUST_CACHE: 'Swatinem/rust-cache@v2'
+  RUST_TOOLCHAIN: 'dtolnay/rust-toolchain@stable'
+  CARGO_CHECK: 'actions-rs/cargo@v1'
+  DOCKER_BUILD_PUSH: 'docker/build-push-action@v6'
+  DOCKER_METADATA: 'docker/metadata-action@v5'
+  CODEQL_ANALYZE: 'github/codeql-action/analyze@v3'
+  UPLOAD_SARIF: 'github/codeql-action/upload-sarif@v3'
+
+jobs:
+  # ============================================================
+  # LINT & TYPE CHECK (Fast, runs first)
+  # ============================================================
+  lint-python:
+    name: Lint Python (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - uses: ${{ env.ASTRAL_SETUP_UV }}
+        with:
+          enable-cache: true
+          cache-suffix: "lint"
+          cache-dependency-glob: "uv.lock"
+      - name: Lint with ruff
+        run: uv run ruff check src/ tests/
+
+  lint-frontend:
+    name: Lint Frontend (TypeScript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - uses: ${{ env.ACTIONS_SETUP_NODE }}
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+
+  lint-rust:
+    name: Lint Rust (clippy + fmt)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - uses: ${{ env.RUST_TOOLCHAIN }}
+        with:
+          components: clippy, rustfmt
+      - uses: ${{ env.SWATINEM_RUST_CACHE }}
+        with:
+          workspaces: "src-tauri"
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+        working-directory: src-tauri
+      - name: Run clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+        working-directory: src-tauri
+
+  # ============================================================
+  # PYTHON TESTS (Matrix: Python 3.11, 3.12)
+  # ============================================================
+  test-python:
+    name: Test Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.12']
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - uses: ${{ env.ASTRAL_SETUP_UV }}
+        with:
+          enable-cache: true
+          cache-suffix: "test-${{ matrix.python-version }}"
+          cache-dependency-glob: "uv.lock"
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: uv sync --group dev
+      - name: Install CPU PyTorch
+        run: uv pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+      - name: Run tests (unit + integration, no GPU/slow/network)
+        run: uv run pytest tests/ -m "not gpu and not slow and not network" -v --tb=short --cov=src/sr_engine --cov-report=xml
+      - name: Upload coverage
+        uses: codecov/codecov-action@v5
+        with:
+          files: ./coverage.xml
+          flags: python-${{ matrix.python-version }}
+          fail_ci_if_error: false
+
+  # ============================================================
+  # FRONTEND TESTS
+  # ============================================================
+  test-frontend:
+    name: Test Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - uses: ${{ env.ACTIONS_SETUP_NODE }}
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Run tests
+        run: npm run test:run
+
+  # ============================================================
+  # RUST TESTS
+  # ============================================================
+  test-rust:
+    name: Test Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - uses: ${{ env.RUST_TOOLCHAIN }}
+      - uses: ${{ env.SWATINEM_RUST_CACHE }}
+        with:
+          workspaces: "src-tauri"
+      - name: Check compilation
+        run: cargo check --all-targets
+        working-directory: src-tauri
+      - name: Run tests
+        run: cargo test --all-targets
+        working-directory: src-tauri
+
+  # ============================================================
+  # TAURI BUILD (Matrix: Linux, macOS, Windows)
+  # ============================================================
+  build-tauri:
+    name: Build Tauri (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    needs: [lint-python, lint-frontend, lint-rust, test-python, test-frontend, test-rust]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact-name: sr-tuner-linux
+            tauri-target: ''
+          - os: macos-latest
+            artifact-name: sr-tuner-macos
+            tauri-target: ''
+          - os: windows-latest
+            artifact-name: sr-tuner-windows
+            tauri-target: ''
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - uses: ${{ env.ACTIONS_SETUP_NODE }}
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - uses: ${{ env.RUST_TOOLCHAIN }}
+      - uses: ${{ env.SWATINEM_RUST_CACHE }}
+        with:
+          workspaces: "src-tauri"
+      - uses: ${{ env.ASTRAL_SETUP_UV }}
+        with:
+          enable-cache: true
+          cache-suffix: "tauri-${{ matrix.os }}"
+          cache-dependency-glob: "uv.lock"
+          python-version: "3.12"
+      - name: Install system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Install system dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install webkit2gtk-4.1 patchelf
+      - name: Install Python dependencies
+        run: |
+          uv sync --group dev
+          uv pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      - name: Build Tauri app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}-${{ matrix.os }}
+          releaseName: 'SR Tuner ${{ github.ref_name }}'
+          releaseBody: 'Automated build from CI'
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.tauri-target }}
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact-name }}
+          path: |
+            src-tauri/target/release/bundle/**/*
+            !src-tauri/target/release/bundle/**/*.blockmap
+          retention-days: 7
+
+  # ============================================================
+  # DOCKER BUILDS (Multi-platform, CPU/CUDA/ROCm)
+  # ============================================================
+  build-docker:
+    name: Build Docker (${{ matrix.backend }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: [lint-python, test-python]
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [cpu, cuda, rocm]
+        include:
+          - backend: cpu
+            dockerfile: envs/docker/Dockerfile.cpu
+            tags: sr-engine:cpu, sr-engine:latest
+            platforms: linux/amd64,linux/arm64
+          - backend: cuda
+            dockerfile: envs/docker/Dockerfile.cuda
+            tags: sr-engine:cuda
+            platforms: linux/amd64
+          - backend: rocm
+            dockerfile: envs/docker/Dockerfile.rocm
+            tags: sr-engine:rocm
+            platforms: linux/amd64
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Extract metadata
+        id: meta
+        uses: ${{ env.DOCKER_METADATA }}
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=branch
+            type=sha
+            type=raw,value=${{ matrix.backend }}
+            type=raw,value=latest,enable={{is_default_branch}}
+      - name: Build and push
+        uses: ${{ env.DOCKER_BUILD_PUSH }}
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ matrix.platforms }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ============================================================
+  # SECURITY SCANS
+  # ============================================================
+  security-codeql:
+    name: CodeQL Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript, rust]
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          queries: +security-and-quality
+      - name: Perform CodeQL Analysis
+        uses: ${{ env.CODEQL_ANALYZE }}
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  security-dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - name: Dependency Review
+        uses: actions/dependency-review-action@v4
+        with:
+          config-file: '.github/dependency-review-config.yml'
+          fail-on-severity: high
+
+  security-trivy:
+    name: Trivy Vulnerability Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - name: Run Trivy (Python)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-python.sarif'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+      - name: Upload Trivy results
+        uses: ${{ env.UPLOAD_SARIF }}
+        with:
+          sarif_file: 'trivy-python.sarif'
+          category: trivy-python
+
+  # ============================================================
+  # RELEASE (on tag push)
+  # ============================================================
+  release:
+    name: Create Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [build-tauri, build-docker]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: ${{ env.ACTIONS_CHECKOUT }}
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: sr-tuner-linux
+          path: artifacts/linux
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: sr-tuner-macos
+          path: artifacts/macos
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: sr-tuner-windows
+          path: artifacts/windows
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/linux/**
+            artifacts/macos/**
+            artifacts/windows/**
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ contains(github.ref, '-rc') || contains(github.ref, '-beta') || contains(github.ref, '-alpha') }}

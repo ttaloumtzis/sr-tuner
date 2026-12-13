@@ -1,0 +1,26 @@
+# Dependency Review Configuration
+# See: https://github.com/actions/dependency-review-action
+
+# Fail on high/critical vulnerabilities
+fail-on-severity: high
+
+# Allow specific licenses (adjust as needed)
+allow-licenses:
+  - MIT
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - ISC
+  - Python-2.0
+  - Unicode-DFS-2016
+
+# Deny licenses
+deny-licenses:
+  - GPL-2.0
+  - GPL-3.0
+  - AGPL-3.0
+  - LGPL-2.0
+  - LGPL-3.0
+
+# Scope: only check production dependencies
+scope: production
